@@ -1,0 +1,75 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { signOut } from "@/app/actions/auth";
+import { Butterfly } from "@/components/Butterfly";
+import { getCurrentPatient } from "@/lib/auth/patient";
+import { cardProgress, STAMPS_PER_CARD } from "@/lib/card";
+
+export const metadata: Metadata = { title: "My card | Dermaskin Rewards" };
+
+export default function CardPage() {
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-8">
+      <Suspense fallback={<p className="text-center">Loading your card…</p>}>
+        <Card />
+      </Suspense>
+    </main>
+  );
+}
+
+const ukDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
+
+async function Card() {
+  const patient = await getCurrentPatient();
+  if (!patient) redirect("/sign-in");
+  const { onCard, toGo } = cardProgress(patient.stampsTotal);
+
+  return (
+    <>
+      <h1 className="text-2xl font-extrabold">Hello {patient.firstName}</h1>
+
+      <section className="mt-6 rounded-2xl bg-white p-5 shadow-sm" aria-labelledby="card-heading">
+        <h2 id="card-heading" className="text-lg font-bold">
+          Your stamp card
+        </h2>
+        <ol className="mt-4 grid grid-cols-5 gap-3" aria-label={`${onCard} of ${STAMPS_PER_CARD} stamps`}>
+          {Array.from({ length: STAMPS_PER_CARD }, (_, i) => (
+            <li
+              key={i}
+              className={`flex aspect-square items-center justify-center rounded-full border-2 ${
+                i < onCard ? "border-sage bg-tint" : "border-dashed border-navy/20"
+              }`}
+            >
+              {i < onCard ? <Butterfly size={30} className="text-sage" /> : null}
+            </li>
+          ))}
+        </ol>
+        <p className="mt-4 text-center text-base font-semibold">
+          {toGo} more {toGo === 1 ? "stamp" : "stamps"} to £50 off
+        </p>
+      </section>
+
+      <dl className="mt-6 space-y-2 text-base">
+        <div className="flex justify-between">
+          <dt>Member code</dt>
+          <dd className="font-mono font-bold tracking-wider">{patient.memberCode}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt>Last visit</dt>
+          <dd>{patient.lastVisitAt ? ukDate.format(new Date(patient.lastVisitAt)) : "Not yet"}</dd>
+        </div>
+      </dl>
+
+      <p className="mt-6 rounded-xl bg-tint p-4 text-sm">
+        Coming soon: your QR code to show at reception, offers, and invite-a-friend.
+      </p>
+
+      <form action={signOut} className="mt-8">
+        <button type="submit" className="min-h-12 w-full text-base font-semibold underline">
+          Sign out
+        </button>
+      </form>
+    </>
+  );
+}

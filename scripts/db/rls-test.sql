@@ -160,4 +160,58 @@ select test.ok((select count(*) from public.visits where patient_id = '10000000-
 select test.ok((select referred_by from public.patients where full_name = 'Jo Friend') is null, 'friend keeps their account');
 rollback;
 
+-- Patient sign-up ---------------------------------------------------------------
+begin;
+insert into auth.users (id, email) values
+  ('00000000-0000-4000-a000-000000000021', 'new.one@example.com'),
+  ('00000000-0000-4000-a000-000000000022', 'new.two@example.com');
+set local role service_role;
+select test.ok(
+  public.create_patient_from_signup('00000000-0000-4000-a000-000000000021', ' New One ', '07700 900021',
+    'New.One@Example.com', '1992-05-01', true, 'alexref') is not null,
+  'sign-up creates a patient');
+select test.ok((select email from public.patients where user_id = '00000000-0000-4000-a000-000000000021') = 'new.one@example.com',
+  'email stored in lower case, name trimmed');
+select test.ok((select full_name from public.patients where user_id = '00000000-0000-4000-a000-000000000021') = 'New One',
+  'name trimmed');
+select test.ok((select p.referred_by = '10000000-0000-4000-a000-000000000011' from public.patients p
+                 where user_id = '00000000-0000-4000-a000-000000000021'), 'referral code links the referrer (any case)');
+select test.ok((select count(*) from public.vouchers v join public.patients p on p.id = v.patient_id
+                 where p.user_id = '00000000-0000-4000-a000-000000000021' and v.kind = 'welcome'
+                   and v.value_pence = 2000 and v.min_total_pence = 12000
+                   and v.expires_at between now() + interval '89 days' and now() + interval '93 days') = 1,
+  'friend gets one £20 welcome coupon, £120 minimum, 3-month expiry');
+select test.ok((select source::text from public.marketing_consent_events e join public.patients p on p.id = e.patient_id
+                 where p.user_id = '00000000-0000-4000-a000-000000000021') = 'signup', 'consent recorded as from sign-up');
+select test.ok(
+  public.create_patient_from_signup('00000000-0000-4000-a000-000000000021', 'Changed', '07700 900021',
+    'new.one@example.com', '1992-05-01', false, null)
+  = (select id from public.patients where user_id = '00000000-0000-4000-a000-000000000021'),
+  'repeating sign-up returns the same patient');
+select test.ok((select count(*) from public.patients where user_id = '00000000-0000-4000-a000-000000000021') = 1,
+  'and does not create a duplicate');
+select public.create_patient_from_signup('00000000-0000-4000-a000-000000000022', 'New Two', '07700 900022',
+    'new.two@example.com', '1990-01-01', false, 'NOSUCHCODE');
+select test.ok((select referred_by is null from public.patients where user_id = '00000000-0000-4000-a000-000000000022'),
+  'unknown referral code is ignored');
+select test.ok((select count(*) from public.vouchers v join public.patients p on p.id = v.patient_id
+                 where p.user_id = '00000000-0000-4000-a000-000000000022') = 0, 'and gives no coupon');
+do $$ begin
+  perform public.create_patient_from_signup(gen_random_uuid(), 'X Y', '07700 900099',
+    'NEW.TWO@example.com', '1990-01-01', false, null);
+  raise exception 'FAIL: duplicate email';
+exception when unique_violation then raise notice 'pass: one account per email';
+          when foreign_key_violation then raise notice 'pass: one account per email (no auth user)'; end $$;
+rollback;
+
+begin;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000011"}';
+do $$ begin
+  perform public.create_patient_from_signup('00000000-0000-4000-a000-000000000011', 'A B', '07700 900001',
+    'x@example.com', '1990-01-01', true, null);
+  raise exception 'FAIL: browser called sign-up function';
+exception when insufficient_privilege then raise notice 'pass: browsers cannot call the sign-up function'; end $$;
+rollback;
+
 \echo 'ALL DATABASE TESTS PASSED'

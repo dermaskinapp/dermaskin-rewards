@@ -34,6 +34,7 @@ npm install
 npm run dev        # local app on http://localhost:3000 (needs .env.local, see .env.example)
 npm test           # unit tests
 npm run test:db    # builds a throwaway local Postgres DB from the migrations and tests RLS
+npm run test:e2e   # browser test of join/sign-in (needs local Supabase: npx supabase start)
 npm run db:bundle  # one SQL file of all migrations, for the Supabase SQL Editor
 npm run build
 ```

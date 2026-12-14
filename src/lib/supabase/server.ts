@@ -6,9 +6,10 @@ import { publicSupabaseConfig } from "@/lib/env";
 // Supabase client acting as the signed-in user (row-level security applies).
 // Use in Server Components, Server Actions and Route Handlers.
 export async function createClient() {
+  // Read cookies first: this marks the caller as per-request (never prerendered).
+  const cookieStore = await cookies();
   const config = publicSupabaseConfig();
   if (!config) throw new Error("Supabase is not configured");
-  const cookieStore = await cookies();
   return createServerClient(config.url, config.key, {
     cookies: {
       getAll: () => cookieStore.getAll(),
