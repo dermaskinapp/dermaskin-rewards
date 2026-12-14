@@ -9,3 +9,5 @@ Changes to or clarifications of BUILD_BRIEF.md, newest last.
 | 2026-12-14 | Logo: sage butterfly traced from the clinic artwork; app icon is the butterfly on white. |
 | 2026-12-14 | **Receptionists share one login: manchester@dermaskin.co.uk.** No individual names; the app and audit log show "Receptionist" plus the site. The owner accepts that actions can't be traced to an individual receptionist. |
 | 2026-12-14 | Manager login: vik@dermaskin.co.uk (the only manager). |
+| 2026-12-15 | **DNS for dermaskin.co.uk is managed at IONOS, not 123-Reg.** All DNS instructions (Resend records, loyalty.dermaskin.co.uk) target IONOS. Only add new records; never change existing ones. |
+| 2026-12-15 | Supabase free plan: email templates are edited after custom SMTP (Resend) is configured; no plan upgrade and no send-email hook. |
