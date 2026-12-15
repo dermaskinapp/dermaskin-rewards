@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
-
-type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+import Link from "next/link";
+import { useState, useSyncExternalStore } from "react";
+import { useInstall } from "@/lib/install";
 
 const DISMISS_KEY = "ds-install-dismissed";
 
@@ -11,34 +11,24 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener("storage", onChange);
 }
 
-// Where the app is running: "installed", "ios" (Safari, not yet added),
-// "dismissed", or "browser". On the server it is unknown, so nothing shows.
-function where(): string {
-  if (window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone) {
-    return "installed";
-  }
-  if (localStorage.getItem(DISMISS_KEY)) return "dismissed";
-  if (/iphone|ipad|ipod/i.test(navigator.userAgent)) return "ios";
-  return "browser";
-}
-
-/** "Add Dermaskin to your home screen", shown once until dismissed. */
+/** "Add Dermaskin to your home screen" on the card, shown until installed or dismissed. */
 export function InstallHint() {
-  const mode = useSyncExternalStore(subscribe, where, () => "server");
-  const [prompt, setPrompt] = useState<InstallEvent | null>(null);
+  const { mode, canPrompt, install } = useInstall();
+  const dismissed = useSyncExternalStore(
+    subscribe,
+    () => Boolean(localStorage.getItem(DISMISS_KEY)),
+    () => true,
+  );
   const [hidden, setHidden] = useState(false);
 
-  useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault(); // show our own button instead of the browser's banner
-      setPrompt(e as InstallEvent);
-    };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
-  }, []);
-
-  if (hidden || mode === "server" || mode === "installed" || mode === "dismissed") return null;
-  if (mode === "browser" && !prompt) return null;
+  if (
+    hidden ||
+    dismissed ||
+    mode === "server" ||
+    mode === "installed" ||
+    mode === "desktop"
+  )
+    return null;
 
   const dismiss = () => {
     localStorage.setItem(DISMISS_KEY, "1");
@@ -46,32 +36,46 @@ export function InstallHint() {
   };
 
   return (
-    <section className="mt-6 rounded-2xl border-2 border-sage bg-white p-4" aria-label="Add to home screen">
+    <section
+      className="mt-6 rounded-2xl border-2 border-sage bg-white p-4"
+      aria-label="Add to home screen"
+    >
       <p className="font-bold">Add Dermaskin to your home screen</p>
-      {mode === "ios" ? (
+      {mode === "ios-safari" ? (
         <p className="mt-1 text-base">
-          Tap the <strong>Share</strong> button at the bottom of Safari, then <strong>Add to Home Screen</strong>. Your
-          card opens like an app, and you stay signed in.
+          Tap the <strong>Share</strong> button in Safari, then{" "}
+          <strong>Add to Home Screen</strong>. Your card opens like an app, and
+          you stay signed in.
         </p>
       ) : (
-        <p className="mt-1 text-base">Open your card like an app, straight from your phone&apos;s home screen.</p>
+        <p className="mt-1 text-base">
+          Open your card like an app, and stay signed in.
+        </p>
       )}
       <div className="mt-3 flex gap-3">
-        {prompt ? (
+        {canPrompt ? (
           <button
             type="button"
             onClick={async () => {
-              await prompt.prompt();
-              await prompt.userChoice;
-              setPrompt(null);
-              setHidden(true);
+              if (await install()) setHidden(true);
             }}
             className="min-h-12 flex-1 rounded-xl bg-navy px-4 font-bold text-white"
           >
             Install the app
           </button>
-        ) : null}
-        <button type="button" onClick={dismiss} className="min-h-12 rounded-xl px-4 font-semibold underline">
+        ) : mode === "ios-safari" ? null : (
+          <Link
+            href="/install"
+            className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-navy px-4 font-bold text-white"
+          >
+            Show me how
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={dismiss}
+          className="min-h-12 rounded-xl px-4 font-semibold underline"
+        >
           Not now
         </button>
       </div>

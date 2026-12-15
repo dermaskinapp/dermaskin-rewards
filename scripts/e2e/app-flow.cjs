@@ -148,6 +148,36 @@ async function chooseSite(page, name) {
   await status.getByText(/System check: (connected|database)/i).waitFor();
   check(true, "system check still available at /status");
 
+  // /install: the right steps for each phone, and a one-tap button when the phone offers it.
+  const samsungUA = devices["Galaxy S9+"].userAgent.replace("Chrome/", "SamsungBrowser/27.0 Chrome/");
+  const s24 = await (await browser.newContext({ ...devices["Galaxy S9+"], userAgent: samsungUA })).newPage();
+  await s24.goto(`${BASE}/install`, { waitUntil: "networkidle" });
+  await s24.getByText("Add page to").waitFor();
+  check(await s24.getByText("Home screen", { exact: true }).isVisible(), "install: Samsung Internet gets ≡ → Add page to → Home screen");
+  check((await s24.getByTestId("install-link").textContent()).endsWith("/install"), "install: QR code and link to share");
+
+  const pixel = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+  await pixel.goto(`${BASE}/install`, { waitUntil: "networkidle" });
+  await pixel.getByText("Install app", { exact: true }).waitFor();
+  check(true, "install: Chrome without an offer gets ⋮ → Install app steps");
+  // Pretend Chrome offers installation, as it does on a real phone.
+  await pixel.evaluate(() => {
+    const e = new Event("beforeinstallprompt");
+    e.prompt = async () => { window.__prompted = true; };
+    e.userChoice = Promise.resolve({ outcome: "accepted" });
+    window.dispatchEvent(e);
+  });
+  await pixel.getByRole("button", { name: "Install the app" }).click();
+  await pixel.getByText("The app is installed").waitFor();
+  check(await pixel.evaluate(() => window.__prompted === true), "install: one tap opens the phone's own install box");
+  await pixel.screenshot({ path: path.join(OUT, "install.png") });
+
+  const iphone = await (await browser.newContext({ ...devices["iPhone 13"] })).newPage();
+  await iphone.goto(`${BASE}/install`, { waitUntil: "networkidle" });
+  check(await iphone.getByText("Add to Home Screen").isVisible(), "install: iPhone Safari gets Share → Add to Home Screen");
+  await iphone.goto(`${BASE}/`, { waitUntil: "networkidle" });
+  check(await iphone.getByRole("link", { name: "Install the app" }).isVisible(), "install: linked from the home page");
+
   await browser.close();
   console.log(fails ? `${fails} FAILED` : "ALL APP TESTS PASSED");
   if (fails) process.exit(1);

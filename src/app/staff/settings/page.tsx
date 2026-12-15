@@ -38,6 +38,14 @@ async function ManagerOnly() {
             Offer settings <span aria-hidden>›</span>
           </Link>
         </li>
+        <li>
+          <Link
+            href="/install"
+            className="flex min-h-12 max-w-md items-center justify-between rounded-xl bg-white px-4 font-bold shadow-sm"
+          >
+            Install link and QR code <span aria-hidden>›</span>
+          </Link>
+        </li>
       </ul>
       <section className="mt-5 max-w-md rounded-2xl bg-white p-5 shadow-sm">
         <h2 className="text-lg font-bold">Manager code</h2>
