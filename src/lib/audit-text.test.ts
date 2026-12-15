@@ -31,6 +31,16 @@ describe("audit log wording", () => {
       .toBe("£50, card 1");
   });
 
+  it("describes offers sent and settings changed", () => {
+    expect(auditSummary({ action: "offers_sent", reason: null, managerCodeUsed: false,
+      details: { name: "Birthday treat", value_pence: 2500, sent: 12, skipped: 1 } })).toBe("Birthday treat (£25) to 12 · 1 skipped");
+    expect(auditSummary({ action: "offer_template_changed", reason: null, managerCodeUsed: false,
+      details: { template: "birthday",
+        before: { name: "A", message: "m", value_pence: 2500, activate_days: 14, use_days: 28 },
+        after: { name: "A", message: "m", value_pence: 3000, activate_days: 14, use_days: 21 } } }))
+      .toBe("birthday: £25 → £30, use within 21 days");
+  });
+
   it("names every action in plain English, and never hides unknown ones", () => {
     expect(auditTitle("visit_refunded")).toBe("Visit refunded");
     expect(auditTitle("something_new")).toBe("something new");

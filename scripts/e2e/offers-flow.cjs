@@ -1,0 +1,180 @@
+// End-to-end test of step 5 (offers) against LOCAL Supabase (npx supabase db reset first).
+// Patients join (one opted in with a birthday this month, one opted out); the
+// manager checks the birthday list and approves it; offer settings refuse
+// Botox wording; the patient activates the offer; reception can redeem it.
+// Needs the app on :3100 with .env.local pointing at local Supabase.
+// Run: npm run test:e2e:offers
+/* eslint-disable @typescript-eslint/no-require-imports */
+const { chromium, devices } = require("playwright");
+const { execFileSync } = require("node:child_process");
+const path = require("node:path");
+
+const BASE = process.env.BASE_URL || "http://localhost:3100";
+const MAIL = "http://127.0.0.1:54324";
+const DB = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+const OUT = process.argv[2] || "/tmp";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let fails = 0;
+const check = (cond, label) => {
+  console.log((cond ? "pass: " : "FAIL: ") + label);
+  if (!cond) fails++;
+};
+const sql = (q) => execFileSync("psql", ["-X", "-q", "-t", "-A", DB, "-c", q]).toString().trim();
+
+async function latestCode(email, after) {
+  for (let i = 0; i < 40; i++) {
+    const r = await (await fetch(`${MAIL}/api/v1/messages?limit=50`)).json();
+    const msg = (r.messages || []).find(
+      (m) => new Date(m.Created) > after && m.To.some((t) => t.Address.toLowerCase() === email),
+    );
+    if (msg) {
+      const full = await (await fetch(`${MAIL}/api/v1/message/${msg.ID}`)).json();
+      const m = /\b(\d{6,10})\b/.exec(full.Text || full.HTML);
+      if (m) return m[1];
+    }
+    await sleep(500);
+  }
+  throw new Error("no email for " + email);
+}
+
+async function signIn(page, email) {
+  await page.goto(`${BASE}/sign-in`, { waitUntil: "networkidle" });
+  const t = new Date(Date.now() - 2000);
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: /code/i }).click();
+  await page.waitForURL("**/verify");
+  await page.getByLabel("Code").fill(await latestCode(email, t));
+  await page.getByRole("button", { name: "Continue" }).click();
+}
+
+async function chooseSite(page, name) {
+  await page.waitForURL(`${BASE}/staff`);
+  await page.getByText("Which site are you at?").waitFor();
+  await page.getByRole("button", { name, exact: true }).click();
+  await page.waitForURL(`${BASE}/staff`);
+  await page.getByRole("button", { name: "Start scanning" }).waitFor();
+}
+
+
+
+async function join(browser, name, mobile, dob, optIn) {
+  const email = `${name.split(" ")[0].toLowerCase()}.${Date.now()}@example.com`;
+  const page = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+  await page.goto(`${BASE}/join`, { waitUntil: "networkidle" });
+  await page.getByLabel("Full name").fill(name);
+  await page.getByLabel("Mobile number").fill(mobile);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Date of birth").fill(dob);
+  if (optIn) await page.getByLabel("I'd like to receive offers from Dermaskin").check();
+  const t = new Date(Date.now() - 2000);
+  await page.getByRole("button", { name: /join/i }).click();
+  await page.waitForURL("**/verify");
+  await page.getByLabel("Code").fill(await latestCode(email, t));
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.waitForURL("**/card");
+  return page;
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const watch = (p) => p.on("pageerror", (e) => { console.log("PAGE ERROR", e.message); fails++; });
+  const month = new Intl.DateTimeFormat("en-GB", { month: "2-digit", timeZone: "Europe/London" }).format(new Date());
+
+  const patient = await join(browser, "Bea Birthday", "07700 900444", `1991-${month}-05`, true);
+  watch(patient);
+  await patient.getByText("Offers from Dermaskin:").waitFor();
+  check(await patient.getByRole("button", { name: "Turn offers off" }).isVisible(), "opted-in patient sees offers are on");
+  const optedOut = await join(browser, "Otto Optout", "07700 900445", `1992-${month}-06`, false);
+  await optedOut.close();
+
+  // Manager: offer settings refuse Botox wording; saves a change.
+  const staff = await (await browser.newContext()).newPage();
+  watch(staff);
+  await signIn(staff, "vik@dermaskin.co.uk");
+  await chooseSite(staff, "Manchester");
+  await staff.getByRole("link", { name: "Offers" }).click();
+  await staff.getByRole("link", { name: /Offer settings/ }).click();
+  const msg = staff.getByLabel("Message the patient sees").first();
+  await msg.fill("Happy birthday! £25 off Botox this month.");
+  await staff.getByText(/Botox. can't be used/).waitFor();
+  check(await staff.getByRole("button", { name: /^Save Birthday treat/ }).isDisabled(), "offer wording naming Botox cannot be saved");
+  await msg.fill("Happy birthday from everyone at Dermaskin! Here's £25 off your next visit.");
+  await staff.getByLabel("Days to use").first().fill("30");
+  await staff.getByRole("button", { name: /^Save Birthday treat/ }).click();
+  await staff.getByText("Saved.").waitFor();
+  check(true, "manager saves offer settings (28 -> 30 days to use)");
+
+  // Manager: birthday list, untick nobody, approve.
+  await staff.goto(`${BASE}/staff/offers`, { waitUntil: "networkidle" });
+  const birthday = staff.locator("section", { has: staff.getByRole("heading", { name: /Birthday treat: £25 off/ }) });
+  await birthday.waitFor();
+  check(await birthday.getByText(/opted out \(not included\)/).isVisible(), "birthday list shows the opted-out count");
+  await birthday.getByRole("button", { name: /Check the list/ }).click();
+  check(await birthday.getByText("Bea Birthday").isVisible(), "birthday list includes the opted-in patient");
+  check((await birthday.getByText("Otto Optout").count()) === 0, "opted-out patient is not on the list");
+  const button = birthday.getByRole("button", { name: /Approve and send "Birthday treat" to \d+/ });
+  const n = Number(/to (\d+)/.exec(await button.innerText())[1]);
+  await staff.screenshot({ path: path.join(OUT, "offers-staff.png"), fullPage: true });
+  await button.click();
+  await birthday.getByText(new RegExp(`Sent to ${n} patient`)).waitFor();
+  check(true, `approved: birthday treat sent to ${n}`);
+  await staff.reload({ waitUntil: "networkidle" });
+  await staff.getByText(/Birthday treat to \d+ · .* by Dr Vik/).waitFor();
+  check(true, "recently sent list shows the batch and who approved it");
+  check(await staff.locator("section", { has: staff.getByRole("heading", { name: /Birthday treat: £25 off/ }) })
+    .getByText("Nobody to send to right now.").isVisible(), "birthday list is empty after sending (once a year)");
+
+  // Patient: card prompts, Offers tab, activate.
+  await patient.goto(`${BASE}/card`, { waitUntil: "networkidle" });
+  await patient.getByRole("link", { name: "You have 1 offer to activate" }).click();
+  await patient.waitForURL("**/offers");
+  await patient.getByText("Happy birthday from everyone at Dermaskin!").waitFor();
+  check(await patient.getByText(/Activate by /).isVisible(), "offer shows its activate-by date");
+  await patient.screenshot({ path: path.join(OUT, "offers-patient.png"), fullPage: true });
+  await patient.getByRole("button", { name: "Activate Birthday treat" }).click();
+  await patient.getByText(/Use by /).waitFor();
+  const useBy = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" })
+    .format(new Date(Date.now() + 30 * 86400000));
+  check(await patient.getByText(`Use by ${useBy}`).isVisible(), `activated: use by ${useBy} (30 days)`);
+  check(await patient.getByText("No new offers right now.").isVisible(), "nothing left waiting");
+  await patient.screenshot({ path: path.join(OUT, "offers-active.png"), fullPage: true });
+
+  // Reception: seasonal is manager-only; the active offer is redeemable.
+  const rec = await (await browser.newContext()).newPage();
+  watch(rec);
+  await signIn(rec, "manchester@dermaskin.co.uk");
+  await chooseSite(rec, "Chester");
+  await rec.getByRole("link", { name: "Offers" }).click();
+  await rec.getByText("Only the manager can send this one.").waitFor();
+  check(true, "receptionist cannot send the seasonal offer");
+  check((await rec.getByRole("link", { name: /Offer settings/ }).count()) === 0, "receptionist has no offer settings");
+  await rec.goto(`${BASE}/staff`, { waitUntil: "networkidle" });
+  await rec.getByPlaceholder("Name, mobile or member code").fill("07700 900444");
+  await rec.getByRole("button", { name: "Search" }).click();
+  await rec.getByRole("link", { name: /Bea Birthday/ }).click();
+  await rec.getByLabel(/total before discounts/).fill("200");
+  await rec.getByLabel(/Birthday treat/).check();
+  await rec.getByText(/patient pays £175 → 2 stamps/).waitFor();
+  await rec.getByRole("button", { name: /Confirm/ }).click();
+  await rec.getByText("Visit saved").waitFor();
+  check(await rec.getByText(/Redeemed: Birthday treat/).isVisible(), "reception redeems the activated birthday treat");
+
+  await patient.goto(`${BASE}/offers`, { waitUntil: "networkidle" });
+  await patient.getByRole("heading", { name: "Recent" }).waitFor();
+  check(await patient.getByText(/Used /).isVisible(), "patient sees the offer as used");
+
+  // Patient turns offers off.
+  await patient.goto(`${BASE}/card`, { waitUntil: "networkidle" });
+  await patient.getByRole("button", { name: "Turn offers off" }).click();
+  await patient.getByRole("button", { name: "Turn offers on" }).waitFor();
+  check(sql(`select string_agg(opted_in::text, ',' order by e.id) from public.marketing_consent_events e
+             join public.patients p on p.id = e.patient_id where p.full_name = 'Bea Birthday'`) === "true,false",
+    "turning offers off is recorded with a time");
+
+  await browser.close();
+  console.log(fails ? `${fails} FAILED` : "ALL OFFER TESTS PASSED");
+  if (fails) process.exit(1);
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

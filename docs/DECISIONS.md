@@ -14,3 +14,5 @@ Changes to or clarifications of BUILD_BRIEF.md, newest last.
 | 2026-12-15 | **Refunds do not give back what was used on that bill**: a £50 reward, offer or voucher spent on a refunded visit stays used (owner's decision). |
 | 2026-12-15 | If a refund takes back stamps behind a £50 reward that was already used, the clinic absorbs it (logged) and the patient can earn that card's £50 again by refilling it. |
 | 2026-12-15 | "Remove stamps" is for stamps given by mistake; a wrong amount on a visit is fixed by refunding that visit and recording it again. Paper card transfers are limited to 30 stamps at a time. |
+| 2026-12-15 | Offers: only the manager can send the seasonal offer ("manager picks when"); any staff can approve the birthday and we-miss-you lists. Patients already holding a live seasonal offer are not sent another; a we-miss-you offer goes at most once every 6 months. Patients who have never visited are not on the we-miss-you list. |
+| 2026-12-15 | Offer wording guard blocks: Botox and brand names, botulinum, toxin, "tox", anti-wrinkle, wrinkle injections/relaxing, prescription, POM, jab, injectables. Fillers and facials are allowed. |

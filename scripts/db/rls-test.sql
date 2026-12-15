@@ -577,4 +577,147 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'pass: browsers cannot remove stamps, refund or transfer'; end $$;
 rollback;
 
+
+-- =============================================================================
+-- Step 5: offers. Alex (…011) and Jo (…013) opted in; Sam (…012) opted out.
+-- Birthdays are moved into/out of the current month so the tests work any month.
+-- =============================================================================
+begin;
+select test.ok(private.offer_wording_ok('Happy birthday! £25 off your next visit.'), 'wording: ordinary offer allowed');
+select test.ok(private.offer_wording_ok('£20 off a detox facial'), 'wording: "detox" is not mistaken for "tox"');
+select test.ok(not private.offer_wording_ok('£25 off Botox'), 'wording: Botox refused');
+select test.ok(not private.offer_wording_ok('Save on anti-wrinkle injections'), 'wording: anti-wrinkle refused');
+select test.ok(not private.offer_wording_ok('Tox top-up for less'), 'wording: "tox" refused');
+select test.ok(not private.offer_wording_ok('Money off prescription treatments'), 'wording: prescription refused');
+rollback;
+
+begin;
+set local role service_role;
+update public.patients set date_of_birth = make_date(1990, extract(month from (now() at time zone 'Europe/London'))::int, 1)
+ where id in ('10000000-0000-4000-a000-000000000011', '10000000-0000-4000-a000-000000000012');
+update public.patients set date_of_birth = make_date(1995, (extract(month from (now() at time zone 'Europe/London'))::int % 12) + 1, 1)
+ where id = '10000000-0000-4000-a000-000000000013';
+select test.ok((select jsonb_array_length(c->'patients') = 1 and c->'patients'->0->>'full_name' = 'Alex Example'
+                       and (c->>'opted_out_count')::int = 1
+                  from public.offer_candidates('birthday') c),
+  'birthday list: opted-in patient with a birthday this month; opted-out one only counted');
+select test.ok((select (r->>'sent')::int = 1 and (r->>'skipped')::int = 2
+                  from public.send_offer_batch('birthday', '00000000-0000-4000-a000-000000000002',
+                    (select id from public.sites where slug = 'manchester'),
+                    array['10000000-0000-4000-a000-000000000011', '10000000-0000-4000-a000-000000000012',
+                          '10000000-0000-4000-a000-000000000013']::uuid[]) r),
+  'receptionist approves the birthday list; opted-out and non-qualifying patients are skipped by the server');
+select test.ok((select activate_by::date = (now() + interval '14 days')::date and activated_at is null and value_pence = 2500
+                       and period_key = to_char(now() at time zone 'Europe/London', 'YYYY')
+                  from public.patient_offers where patient_id = '10000000-0000-4000-a000-000000000011'),
+  'birthday treat: £25, activate within 14 days');
+select test.ok((select jsonb_array_length(c->'patients') = 0 from public.offer_candidates('birthday') c),
+  'birthday treat only once per year');
+select test.ok((public.send_offer_batch('birthday', '00000000-0000-4000-a000-000000000002',
+                  (select id from public.sites where slug = 'manchester'),
+                  array['10000000-0000-4000-a000-000000000011']::uuid[])->>'sent')::int = 0,
+  'sending the same list again sends nothing');
+select test.ok((select count(*) = 2 and bool_and(details ? 'sent') from public.audit_log where action = 'offers_sent'),
+  'each approval is logged');
+
+-- Activation and use
+create temp table o as select id from public.patient_offers where patient_id = '10000000-0000-4000-a000-000000000011';
+select test.ok(test.raises($q$select public.activate_offer('10000000-0000-4000-a000-000000000013', (select id from o))$q$,
+  'offer_not_found'), 'a patient cannot activate someone else''s offer');
+select test.ok(test.raises($q$select test.visit('10000000-0000-4000-a000-000000000011', 20000, p_offers => array[(select id from o)])$q$,
+  'offer_not_available'), 'an offer cannot be used before it is activated');
+select test.ok(public.activate_offer('10000000-0000-4000-a000-000000000011', (select id from o))::date
+               = (now() + interval '28 days')::date, 'activated: 28 days to use it');
+select test.ok(test.raises($q$select public.activate_offer('10000000-0000-4000-a000-000000000011', (select id from o))$q$,
+  'already_activated'), 'cannot activate twice');
+rollback;
+
+begin;
+set local role service_role;
+-- Example 4: £200 + £25 birthday offer + £50 reward -> £125 paid -> 1 stamp.
+insert into public.offer_batches (id, template_key, name, patient_message, value_pence, activate_days, use_days)
+values ('40000000-0000-4000-a000-000000000001', 'birthday', 'Birthday treat', 'Happy birthday', 2500, 14, 28);
+insert into public.patient_offers (id, patient_id, batch_id, template_key, period_key, name, patient_message, value_pence,
+  activate_by, use_days)
+values ('40000000-0000-4000-a000-000000000002', '10000000-0000-4000-a000-000000000011',
+  '40000000-0000-4000-a000-000000000001', 'birthday', '2099', 'Birthday treat', 'Happy birthday', 2500, now() + interval '14 days', 28);
+select public.activate_offer('10000000-0000-4000-a000-000000000011', '40000000-0000-4000-a000-000000000002');
+insert into public.rewards (id, patient_id, card_number, expires_at) values
+  ('30000000-0000-4000-a000-000000000009', '10000000-0000-4000-a000-000000000011', 1, now() + interval '6 months');
+select test.ok((select (r->>'paid_pence')::int = 12500 and (r->>'stamps_given')::int = 1
+                  from test.visit('10000000-0000-4000-a000-000000000011', 20000,
+                    p_rewards => array['30000000-0000-4000-a000-000000000009']::uuid[],
+                    p_offers => array['40000000-0000-4000-a000-000000000002']::uuid[]) r),
+  'example 4 with a real activated offer: £200 − £25 offer − £50 reward = £125 paid -> 1 stamp');
+select test.ok((select used_at is not null from public.patient_offers where id = '40000000-0000-4000-a000-000000000002'),
+  'offer marked used');
+rollback;
+
+begin;
+set local role service_role;
+-- Unactivated offers lapse.
+insert into public.offer_batches (id, template_key, name, patient_message, value_pence, activate_days, use_days)
+values ('40000000-0000-4000-a000-000000000001', 'seasonal', 'Seasonal offer', 'Thank you', 2000, 14, 28);
+insert into public.patient_offers (id, patient_id, batch_id, template_key, name, patient_message, value_pence,
+  sent_at, activate_by, use_days)
+values ('40000000-0000-4000-a000-000000000003', '10000000-0000-4000-a000-000000000011',
+  '40000000-0000-4000-a000-000000000001', 'seasonal', 'Seasonal offer', 'Thank you', 2000,
+  now() - interval '15 days', now() - interval '1 day', 28);
+select test.ok(test.raises($q$select public.activate_offer('10000000-0000-4000-a000-000000000011',
+  '40000000-0000-4000-a000-000000000003')$q$, 'offer_lapsed'), 'an offer not activated within 14 days lapses');
+rollback;
+
+begin;
+set local role service_role;
+select test.ok(test.raises($q$select public.send_offer_batch('seasonal', '00000000-0000-4000-a000-000000000002',
+  (select id from public.sites where slug = 'manchester'), array['10000000-0000-4000-a000-000000000011']::uuid[])$q$,
+  'manager_only'), 'only the manager sends the seasonal offer');
+select test.ok((select jsonb_array_length(c->'patients') = 2 and (c->>'opted_out_count')::int = 1
+                  from public.offer_candidates('seasonal') c), 'seasonal list: all opted-in patients');
+select test.ok((public.send_offer_batch('seasonal', '00000000-0000-4000-a000-000000000001',
+                  (select id from public.sites where slug = 'manchester'),
+                  array['10000000-0000-4000-a000-000000000011']::uuid[])->>'sent')::int = 1,
+  'manager can untick people: only the ticked patient is sent the seasonal offer');
+select test.ok((select jsonb_array_length(c->'patients') = 1 and c->'patients'->0->>'full_name' = 'Jo Friend'
+                  from public.offer_candidates('seasonal') c), 'patients holding a live seasonal offer are not sent another');
+rollback;
+
+begin;
+set local role service_role;
+select test.ok((select jsonb_array_length(c->'patients') = 0 from public.offer_candidates('winback') c),
+  'we-miss-you list: nobody (last visits are recent or none)');
+update public.patients set last_visit_at = now() - interval '7 months' where id = '10000000-0000-4000-a000-000000000011';
+update public.patients set last_visit_at = now() - interval '5 months' where id = '10000000-0000-4000-a000-000000000013';
+select test.ok((select jsonb_array_length(c->'patients') = 1 and c->'patients'->0->>'full_name' = 'Alex Example'
+                  from public.offer_candidates('winback') c), 'we-miss-you list: last visit 6+ months ago');
+update public.patients set marketing_opt_in = false where id = '10000000-0000-4000-a000-000000000011';
+select test.ok((select jsonb_array_length(c->'patients') = 0 and (c->>'opted_out_count')::int = 1
+                  from public.offer_candidates('winback') c), 'opting out removes the patient from the list');
+rollback;
+
+begin;
+set local role service_role;
+select test.ok(test.raises($q$select public.update_offer_template('birthday', '00000000-0000-4000-a000-000000000002',
+  'Birthday treat', 'Happy birthday from Dermaskin', 2500, 14, 28)$q$, 'manager_only'), 'receptionist cannot edit offer settings');
+select test.ok(test.raises($q$select public.update_offer_template('birthday', '00000000-0000-4000-a000-000000000001',
+  'Birthday treat', 'Happy birthday: £25 off Botox', 2500, 14, 28)$q$, 'wording_not_allowed'),
+  'offer wording naming Botox is refused');
+select public.update_offer_template('birthday', '00000000-0000-4000-a000-000000000001',
+  'Birthday gift', 'Happy birthday from Dermaskin: £30 off your next visit.', 3000, 10, 21);
+select test.ok((select name = 'Birthday gift' and value_pence = 3000 and activate_days = 10 and use_days = 21
+                  from public.offer_templates where key = 'birthday'), 'manager edits name, value and days');
+select test.ok((select (details->'before'->>'value_pence')::int = 2500 and (details->'after'->>'value_pence')::int = 3000
+                  from public.audit_log where action = 'offer_template_changed'), 'template change logged with before and after');
+rollback;
+
+begin;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000011"}';
+do $$ begin
+  perform public.activate_offer('10000000-0000-4000-a000-000000000011', gen_random_uuid());
+  raise exception 'FAIL: browser activated directly';
+exception when insufficient_privilege then raise notice 'pass: browsers cannot call offer functions directly'; end $$;
+select test.ok((select count(*) from public.patient_offers) = 0, 'patient sees only their own offers (none yet)');
+rollback;
+
 \echo 'ALL DATABASE TESTS PASSED'

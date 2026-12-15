@@ -4,16 +4,20 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
 import { Butterfly } from "@/components/Butterfly";
+import { PatientTabs } from "@/components/PatientTabs";
 import { getCurrentPatient } from "@/lib/auth/patient";
 import { cardProgress, STAMPS_PER_CARD } from "@/lib/card";
 import { formatPence } from "@/lib/money";
+import { groupOffers } from "@/lib/offers";
+import { getMyOffers } from "@/lib/offers-data";
 import { getReadyToUse } from "@/lib/patient-data";
+import { OptInToggle } from "./OptInToggle";
 
 export const metadata: Metadata = { title: "My card | Dermaskin Rewards" };
 
 export default function CardPage() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-8">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-8 pb-24">
       <Suspense fallback={<p className="text-center">Loading your card…</p>}>
         <Card />
       </Suspense>
@@ -27,7 +31,8 @@ async function Card() {
   const patient = await getCurrentPatient();
   if (!patient) redirect("/sign-in");
   const { onCard, toGo } = cardProgress(patient.stampsTotal);
-  const ready = await getReadyToUse(patient.id);
+  const [ready, offers] = await Promise.all([getReadyToUse(patient.id), getMyOffers(patient.id)]);
+  const waiting = groupOffers(offers).available.length;
 
   return (
     <>
@@ -60,6 +65,18 @@ async function Card() {
       >
         Show my QR code
       </Link>
+
+      {waiting ? (
+        <Link
+          href="/offers"
+          className="mt-4 flex min-h-12 items-center justify-between rounded-xl bg-tint px-4 font-bold"
+        >
+          <span>
+            You have {waiting} {waiting === 1 ? "offer" : "offers"} to activate
+          </span>
+          <span aria-hidden>→</span>
+        </Link>
+      ) : null}
 
       <section className="mt-6" aria-labelledby="ready-heading">
         <h2 id="ready-heading" className="text-lg font-bold">
@@ -96,8 +113,12 @@ async function Card() {
       </dl>
 
       <p className="mt-6 rounded-xl bg-tint p-4 text-sm">
-        Coming soon: offers and invite-a-friend.
+        Coming soon: invite-a-friend.
       </p>
+
+      <OptInToggle optIn={patient.marketingOptIn} />
+
+      <PatientTabs current="/card" badge={waiting} />
 
       <form action={signOut} className="mt-8">
         <button type="submit" className="min-h-12 w-full text-base font-semibold underline">

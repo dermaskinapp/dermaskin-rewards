@@ -21,6 +21,8 @@ const titles: Record<string, string> = {
   voucher_absorbed: "Thank-you voucher absorbed by the clinic",
   manager_code_changed: "Manager code changed",
   manager_code_failed: "Wrong manager code entered",
+  offers_sent: "Offers approved and sent",
+  offer_template_changed: "Offer settings changed",
 };
 
 export const auditActions = Object.keys(titles);
@@ -66,6 +68,22 @@ export function auditSummary(e: AuditEntry): string {
     case "voucher_absorbed":
       parts.push(money(d.value_pence));
       break;
+    case "offers_sent":
+      parts.push(`${String(d.name ?? "Offer")} (${money(d.value_pence)}) to ${num(d.sent)}`);
+      if (num(d.skipped)) parts.push(`${num(d.skipped)} skipped`);
+      break;
+    case "offer_template_changed": {
+      const before = (d.before ?? {}) as Record<string, unknown>;
+      const after = (d.after ?? {}) as Record<string, unknown>;
+      const changes: string[] = [];
+      if (before.name !== after.name) changes.push(`name "${String(after.name)}"`);
+      if (before.message !== after.message) changes.push("message");
+      if (before.value_pence !== after.value_pence) changes.push(`${money(before.value_pence)} → ${money(after.value_pence)}`);
+      if (before.activate_days !== after.activate_days) changes.push(`activate within ${num(after.activate_days)} days`);
+      if (before.use_days !== after.use_days) changes.push(`use within ${num(after.use_days)} days`);
+      parts.push(`${String(d.template ?? "")}: ${changes.join(", ") || "no change"}`);
+      break;
+    }
   }
   if (e.managerCodeUsed) parts.push("manager code used");
   return parts.join(" · ");

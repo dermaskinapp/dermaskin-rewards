@@ -32,6 +32,9 @@ async function StaffNav() {
         {staff.displayName}
         {site ? ` · ${site.name}` : ""}
       </span>
+      <Link href="/staff/offers" className="flex min-h-11 items-center underline">
+        Offers
+      </Link>
       <Link href="/staff/site" className="flex min-h-11 items-center underline">
         Change site
       </Link>
