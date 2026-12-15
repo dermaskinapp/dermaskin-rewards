@@ -524,21 +524,23 @@ rollback;
 
 begin;
 set local role service_role;
--- Refunding the visit where a £50 reward was spent gives the reward back.
+-- Owner decision: refunding the visit where a £50 reward was spent does NOT
+-- give the reward back; it stays used.
 select test.paper('10000000-0000-4000-a000-000000000012', 10, '123456');
 create temp table r1 as select id from public.rewards where patient_id = '10000000-0000-4000-a000-000000000012';
 create temp table v2 as select (test.visit('10000000-0000-4000-a000-000000000012', 20000,
   p_rewards => array[(select id from r1)])->>'visit_id')::uuid id;
-select test.ok((select (r->>'items_restored')::int = 1 and (r->>'stamps_total')::int = 10 from test.refund((select id from v2)) r),
-  'refunded visit gives back the £50 reward used on it');
-select test.ok((select used_at is null and withdrawn_at is null from public.rewards where id = (select id from r1)),
-  'that reward is usable again');
+select test.ok((select (r->>'stamps_total')::int = 10 from test.refund((select id from v2)) r),
+  'refund of a visit that used the £50 reward: its 1 stamp removed (11 -> 10)');
+select test.ok((select used_at is not null and withdrawn_at is null and absorbed_at is null
+                  from public.rewards where id = (select id from r1)),
+  'the £50 reward used on a refunded visit stays used (not given back)');
 rollback;
 
 begin;
 set local role service_role;
--- Friend's referred visit refunded: referrer's unused thank-you withdrawn,
--- friend's welcome coupon given back.
+-- Friend's referred visit refunded: referrer's unused thank-you withdrawn;
+-- the friend's welcome coupon stays used.
 create temp table v as select (test.visit('10000000-0000-4000-a000-000000000013', 15000,
   p_vouchers => array(select id from public.vouchers where patient_id = '10000000-0000-4000-a000-000000000013'),
   p_new => true, p_treatment => true)->>'visit_id')::uuid id;
@@ -547,8 +549,8 @@ select test.ok((test.refund((select id from v))->>'thank_you_voucher') = 'withdr
 select test.ok((select count(*) = 0 from public.vouchers
                  where patient_id = '10000000-0000-4000-a000-000000000011' and withdrawn_at is null),
   'referrer has no thank-you voucher left');
-select test.ok((select used_at is null from public.vouchers where patient_id = '10000000-0000-4000-a000-000000000013'),
-  'friend''s welcome coupon given back');
+select test.ok((select used_at is not null from public.vouchers where patient_id = '10000000-0000-4000-a000-000000000013'),
+  'friend''s welcome coupon stays used');
 select test.ok((select count(*) = 1 from public.audit_log where action = 'voucher_withdrawn'), 'withdrawal logged');
 rollback;
 

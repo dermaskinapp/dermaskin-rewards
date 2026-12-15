@@ -266,7 +266,6 @@ export async function refundVisit(_prev: CorrectionState, formData: FormData): P
     });
     if (error) return rpcError("refundVisit", error);
     const r = data as Record<string, unknown>;
-    const restored = Number(r.items_restored ?? 0);
     const thankYou =
       r.thank_you_voucher === "withdrawn"
         ? " The referrer's unused £20 thank-you voucher was withdrawn."
@@ -276,7 +275,6 @@ export async function refundVisit(_prev: CorrectionState, formData: FormData): P
     return {
       message:
         `Visit refunded. ${stampWord(Number(r.stamps_removed))} removed; card now ${r.on_card}/10.` +
-        (restored ? ` ${restored === 1 ? "The item" : `${restored} items`} used on that bill ${restored === 1 ? "was" : "were"} given back.` : "") +
         rewardNote(r) +
         thankYou,
     };

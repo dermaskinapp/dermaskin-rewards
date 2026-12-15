@@ -50,8 +50,8 @@ export function RefundVisit({ visitId, summary, refunded }: { visitId: string; s
       <input type="hidden" name="visitId" value={visitId} />
       <p className="font-semibold">Refund {summary}?</p>
       <p className="text-sm">
-        Its stamps are removed and anything used on that bill is given back. A £50 reward from a card that is no longer
-        complete is withdrawn (or absorbed by the clinic if already used).
+        Its stamps are removed. Any reward, offer or voucher used on that bill stays used. A £50 reward from a card
+        that is no longer complete is withdrawn (or absorbed by the clinic if already used).
       </p>
       <ReasonField id={`reason-${visitId}`} placeholder="e.g. Treatment refunded" />
       <Result state={state} />

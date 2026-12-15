@@ -11,6 +11,6 @@ Changes to or clarifications of BUILD_BRIEF.md, newest last.
 | 2026-12-14 | Manager login: vik@dermaskin.co.uk (the only manager). |
 | 2026-12-15 | **DNS for dermaskin.co.uk is managed at IONOS, not 123-Reg.** All DNS instructions (Resend records, loyalty.dermaskin.co.uk) target IONOS. Only add new records; never change existing ones. |
 | 2026-12-15 | Supabase free plan: email templates are edited after custom SMTP (Resend) is configured; no plan upgrade and no send-email hook. |
-| 2026-12-15 | **Refunds give back what was used on that bill** (a £50 reward, offer or voucher returns to the patient with its original use-by date). The brief only said what happens to stamps; to be confirmed with the owner. |
+| 2026-12-15 | **Refunds do not give back what was used on that bill**: a £50 reward, offer or voucher spent on a refunded visit stays used (owner's decision). |
 | 2026-12-15 | If a refund takes back stamps behind a £50 reward that was already used, the clinic absorbs it (logged) and the patient can earn that card's £50 again by refilling it. |
 | 2026-12-15 | "Remove stamps" is for stamps given by mistake; a wrong amount on a visit is fixed by refunding that visit and recording it again. Paper card transfers are limited to 30 stamps at a time. |
