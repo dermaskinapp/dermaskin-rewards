@@ -4,10 +4,22 @@ import { NextResponse, type NextRequest } from "next/server";
 // Runs before each page: keeps the Supabase login session fresh by rotating
 // its cookies. Page-level checks decide who may see what.
 export async function proxy(request: NextRequest) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
+  if (!url || !key) return NextResponse.next({ request });
+
+  // Refreshing the session must never take the site down: on any failure,
+  // carry on without refreshing (the page itself checks who is signed in).
+  try {
+    return await refreshSession(request, url, key);
+  } catch (error) {
+    console.error("[proxy] session refresh failed", error);
+    return NextResponse.next({ request });
+  }
+}
+
+async function refreshSession(request: NextRequest, url: string, key: string) {
   let response = NextResponse.next({ request });
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return response;
 
   const supabase = createServerClient(url, key, {
     cookies: {

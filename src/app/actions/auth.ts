@@ -1,10 +1,25 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normaliseEmail, parseSignup, type SignupDetails } from "@/lib/signup";
 import { clearPending, getPendingEmail, getPendingSignup, setPending } from "@/lib/auth/pending";
+
+/**
+ * Runs a form action; if something unexpected fails (e.g. a missing key or
+ * Supabase being down) the person sees a friendly message instead of a crash
+ * page, and the real error goes to the server log (Vercel > Logs).
+ */
+async function guarded(name: string, run: () => Promise<FormState>): Promise<FormState> {
+  try {
+    return await run();
+  } catch (error) {
+    unstable_rethrow(error); // let redirects through
+    console.error(`[auth:${name}] unexpected error`, error);
+    return { message: "Sorry, something went wrong on our side. Please try again in a minute." };
+  }
+}
 
 export type FormState = {
   errors?: Partial<Record<string, string>>;
@@ -46,7 +61,7 @@ async function createPatient(userId: string, d: SignupDetails) {
 // ---------------------------------------------------------------------------
 // Join: check details, then email a one-time code
 // ---------------------------------------------------------------------------
-export async function startSignup(_prev: FormState, formData: FormData): Promise<FormState> {
+async function startSignupImpl(formData: FormData): Promise<FormState> {
   const values = {
     fullName: String(formData.get("fullName") ?? ""),
     mobile: String(formData.get("mobile") ?? ""),
@@ -100,7 +115,7 @@ export async function startSignup(_prev: FormState, formData: FormData): Promise
 // ---------------------------------------------------------------------------
 // Sign in: email a one-time code to an existing account
 // ---------------------------------------------------------------------------
-export async function startSignIn(_prev: FormState, formData: FormData): Promise<FormState> {
+async function startSignInImpl(formData: FormData): Promise<FormState> {
   const raw = String(formData.get("email") ?? "");
   const email = normaliseEmail(raw);
   if (!email) return { values: { email: raw }, errors: { email: "Please enter a valid email address." } };
@@ -127,7 +142,7 @@ export async function startSignIn(_prev: FormState, formData: FormData): Promise
 // ---------------------------------------------------------------------------
 // Verify the code, finish sign-up if needed, open the card
 // ---------------------------------------------------------------------------
-export async function verifyCode(_prev: FormState, formData: FormData): Promise<FormState> {
+async function verifyCodeImpl(formData: FormData): Promise<FormState> {
   const email = await getPendingEmail();
   if (!email) redirect("/sign-in");
 
@@ -167,7 +182,7 @@ export async function verifyCode(_prev: FormState, formData: FormData): Promise<
   redirect("/card");
 }
 
-export async function resendCode(): Promise<FormState> {
+async function resendCodeImpl(): Promise<FormState> {
   const email = await getPendingEmail();
   if (!email) redirect("/sign-in");
   const signup = await getPendingSignup();
@@ -181,7 +196,40 @@ export async function resendCode(): Promise<FormState> {
 }
 
 export async function signOut() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  try {
+    const supabase = await createClient();
+    await supabase.auth.signOut();
+  } catch (error) {
+    console.error("[auth:signOut] unexpected error", error);
+  }
   redirect("/");
+}
+
+// ---------------------------------------------------------------------------
+// Actions called by the forms
+// ---------------------------------------------------------------------------
+export async function startSignup(_prev: FormState, formData: FormData): Promise<FormState> {
+  const result = await guarded("startSignup", () => startSignupImpl(formData));
+  // Keep what they typed if we hit an unexpected error.
+  if (!result.values && result.message) {
+    result.values = Object.fromEntries(
+      ["fullName", "mobile", "email", "dateOfBirth", "marketingOptIn", "referralCode"].map((k) => [
+        k,
+        String(formData.get(k) ?? ""),
+      ]),
+    );
+  }
+  return result;
+}
+
+export async function startSignIn(_prev: FormState, formData: FormData): Promise<FormState> {
+  return guarded("startSignIn", () => startSignInImpl(formData));
+}
+
+export async function verifyCode(_prev: FormState, formData: FormData): Promise<FormState> {
+  return guarded("verifyCode", () => verifyCodeImpl(formData));
+}
+
+export async function resendCode(): Promise<FormState> {
+  return guarded("resendCode", () => resendCodeImpl());
 }

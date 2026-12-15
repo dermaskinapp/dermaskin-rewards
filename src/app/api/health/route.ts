@@ -4,5 +4,6 @@ import { checkHealth } from "@/lib/health";
 export async function GET() {
   await connection();
   const health = await checkHealth();
-  return Response.json(health, { status: health.status === "ok" ? 200 : 503 });
+  const healthy = health.status === "ok" && health.serverKey === "ok";
+  return Response.json(health, { status: healthy ? 200 : 503 });
 }
