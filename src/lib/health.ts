@@ -17,6 +17,9 @@ function explain(status: number, text: string): string {
   if (status === 401 || status === 403 || /api key|jwt/i.test(text)) {
     return "Supabase rejected the public key (NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY); check it in Vercel";
   }
+  if (status === 404 && /PGRST125|Invalid path/i.test(text)) {
+    return "the Supabase address has an extra path; it should be just https://<project>.supabase.co";
+  }
   if (status === 404 && /sites|relation|schema/i.test(text)) {
     return "the database tables are missing (setup SQL not run in this Supabase project)";
   }
@@ -26,7 +29,7 @@ function explain(status: number, text: string): string {
   if (/timeout|ETIMEDOUT|ECONNRESET|ECONNREFUSED|fetch failed/i.test(text)) {
     return "could not connect to Supabase (address wrong, or Supabase temporarily down)";
   }
-  return `unexpected error (HTTP ${status})`;
+  return `unexpected error (HTTP ${status}${text.trim() ? `: ${text.trim().slice(0, 120)}` : ""})`;
 }
 
 // Is the server-only secret key present and accepted? Never reveals the key.
@@ -65,7 +68,7 @@ export async function checkHealth(): Promise<Health> {
       .eq("active", true)
       .order("sort_order");
     if (error) {
-      const text = `${error.message} ${error.details ?? ""} ${error.hint ?? ""}`;
+      const text = `${error.code ?? ""} ${error.message} ${error.details ?? ""} ${error.hint ?? ""}`;
       return { status: "error", reason: explain(status, text), supabaseHost, message: error.message, serverKey };
     }
     return { status: "ok", sites: data.map((s) => s.name as string), supabaseHost, serverKey };

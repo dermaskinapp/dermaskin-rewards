@@ -1,12 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { publicSupabaseConfig } from "@/lib/env";
 
 // Runs before each page: keeps the Supabase login session fresh by rotating
 // its cookies. Page-level checks decide who may see what.
 export async function proxy(request: NextRequest) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
-  if (!url || !key) return NextResponse.next({ request });
+  const config = publicSupabaseConfig();
+  if (!config) return NextResponse.next({ request });
+  const { url, key } = config;
 
   // Refreshing the session must never take the site down: on any failure,
   // carry on without refreshing (the page itself checks who is signed in).
