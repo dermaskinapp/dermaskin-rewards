@@ -112,9 +112,10 @@ async function Card() {
         </div>
       </dl>
 
-      <p className="mt-6 rounded-xl bg-tint p-4 text-sm">
-        Coming soon: invite-a-friend.
-      </p>
+      <Link href="/refer" className="mt-6 flex min-h-12 items-center justify-between rounded-xl bg-tint px-4 font-bold">
+        <span>Give £20, get £20: invite a friend</span>
+        <span aria-hidden>→</span>
+      </Link>
 
       <OptInToggle optIn={patient.marketingOptIn} />
 

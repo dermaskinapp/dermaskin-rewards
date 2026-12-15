@@ -14,7 +14,8 @@
     "test:e2e": "node scripts/e2e/auth-flow.cjs /tmp",
     "test:e2e:reception": "node scripts/e2e/reception-flow.cjs",
     "test:e2e:corrections": "node scripts/e2e/corrections-flow.cjs",
-    "test:e2e:offers": "node scripts/e2e/offers-flow.cjs"
+    "test:e2e:offers": "node scripts/e2e/offers-flow.cjs",
+    "test:e2e:referrals": "node scripts/e2e/referrals-flow.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -1,9 +1,10 @@
 import Link from "next/link";
 
-// Bottom tabs for the patient app. Refer and Contact join in later steps.
+// Bottom tabs for the patient app. Contact joins in step 7.
 const TABS = [
   { href: "/card", label: "Card" },
   { href: "/offers", label: "Offers" },
+  { href: "/refer", label: "Refer" },
 ] as const;
 
 export function PatientTabs({ current, badge }: { current: (typeof TABS)[number]["href"]; badge?: number }) {
