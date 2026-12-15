@@ -17,5 +17,11 @@ export async function SystemStatus() {
     return <>System check: database connected ({health.sites.join(" and ")}); {key}.</>;
   }
   if (health.status === "not_configured") return <>System check: database not configured yet; {key}.</>;
-  return <>System check: database not reachable; {key}.</>;
+  return (
+    <>
+      System check: database not reachable; {key}.
+      <br />
+      Reason: {health.reason}. Address in use: {health.supabaseHost}.
+    </>
+  );
 }
