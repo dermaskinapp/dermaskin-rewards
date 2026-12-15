@@ -214,4 +214,208 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'pass: browsers cannot call the sign-up function'; end $$;
 rollback;
 
+-- =============================================================================
+-- Step 3: visits. Worked examples from BUILD_BRIEF section 3.
+-- Sam (…012) starts on 0 stamps; Alex (…011) has 4; Jo (…013) holds a welcome coupon.
+-- =============================================================================
+create or replace function test.visit(p_patient uuid, p_total int,
+  p_rewards uuid[] default '{}', p_offers uuid[] default '{}', p_vouchers uuid[] default '{}',
+  p_new boolean default false, p_treatment boolean default false, p_code text default null,
+  p_site text default 'manchester')
+returns jsonb language sql as $$
+  select public.record_visit(p_patient, (select id from public.sites where slug = p_site),
+    '00000000-0000-4000-a000-000000000002', p_total, p_rewards, p_offers, p_vouchers,
+    p_new, p_treatment, p_code);
+$$;
+create or replace function test.raises(sql text, expected text) returns boolean language plpgsql as $$
+begin
+  execute sql;
+  return false;
+exception when others then
+  if sqlerrm = expected then return true; end if;
+  raise notice 'expected % but got %', expected, sqlerrm;
+  return false;
+end $$;
+grant execute on all functions in schema test to service_role;
+
+begin;
+set local role service_role;
+select test.ok((test.visit('10000000-0000-4000-a000-000000000012', 36000)->>'stamps_given')::int = 4,
+  'example 1: £360, nothing redeemed -> 4 stamps');
+rollback;
+
+begin;
+set local role service_role;
+select test.ok((test.visit('10000000-0000-4000-a000-000000000012', 31000)->>'stamps_given')::int = 3,
+  'example 2: £310 entered (deposit excluded) -> 3 stamps');
+rollback;
+
+begin;
+set local role service_role;
+insert into public.rewards (id, patient_id, card_number, expires_at) values
+  ('30000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-000000000012', 1, now() + interval '6 months');
+select test.ok((select (r->>'paid_pence')::int = 15000 and (r->>'stamps_given')::int = 1
+                  from test.visit('10000000-0000-4000-a000-000000000012', 20000,
+                       '{30000000-0000-4000-a000-000000000001}') r),
+  'example 3: £200 + £50 reward -> £150 paid -> 1 stamp');
+select test.ok((select used_at is not null from public.rewards where id = '30000000-0000-4000-a000-000000000001'),
+  'reward marked used');
+select test.ok(test.raises($q$select test.visit('10000000-0000-4000-a000-000000000012', 20000,
+                  '{30000000-0000-4000-a000-000000000001}')$q$, 'reward_not_available'),
+  'a used reward cannot be used again');
+rollback;
+
+begin;
+set local role service_role;
+insert into public.rewards (id, patient_id, card_number, expires_at) values
+  ('30000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-000000000012', 1, now() + interval '6 months');
+insert into public.offer_batches (id, template_key, name, patient_message, value_pence, activate_days, use_days)
+values ('40000000-0000-4000-a000-000000000001', 'birthday', 'Birthday treat', 'x', 2500, 14, 28);
+insert into public.patient_offers (id, patient_id, batch_id, template_key, period_key, name, patient_message,
+  value_pence, activate_by, use_days, activated_at, use_by)
+values ('50000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-000000000012',
+  '40000000-0000-4000-a000-000000000001', 'birthday', '2026', 'Birthday treat', 'x', 2500,
+  now() + interval '14 days', 28, now(), now() + interval '28 days');
+select test.ok((select (r->>'paid_pence')::int = 12500 and (r->>'stamps_given')::int = 1
+                  from test.visit('10000000-0000-4000-a000-000000000012', 20000,
+                       '{30000000-0000-4000-a000-000000000001}', '{50000000-0000-4000-a000-000000000001}') r),
+  'example 4: £200 + £25 birthday offer + £50 reward -> £125 paid -> 1 stamp');
+rollback;
+
+begin;
+set local role service_role;
+select test.ok(test.raises($q$select test.visit('10000000-0000-4000-a000-000000000012', 52000)$q$, 'manager_code_required'),
+  'example 5: £520 -> 6 stamps cannot be confirmed without the manager code');
+select test.ok(test.raises($q$select test.visit('10000000-0000-4000-a000-000000000012', 52000, p_code => '999999')$q$, 'manager_code_required'),
+  'example 5: wrong manager code is refused');
+select test.ok((select (r->>'stamps_given')::int = 6 and (r->>'manager_code_used')::boolean
+                  from test.visit('10000000-0000-4000-a000-000000000012', 52000, p_code => '123456') r),
+  'example 5: with the manager code -> 6 stamps, code use recorded');
+select test.ok((select manager_code_used from public.audit_log where action = 'visit_recorded'
+                 order by id desc limit 1), 'manager code use is in the audit log');
+rollback;
+
+begin;
+set local role service_role;
+insert into public.stamp_entries (patient_id, kind, stamps, uk_date, reason)
+values ('10000000-0000-4000-a000-000000000012', 'paper_transfer', 8, current_date - 1, 'test setup');
+select test.ok((select (r->>'stamps_given')::int = 4 and (r->>'rewards_issued')::int = 1 and (r->>'on_card')::int = 2
+                  from test.visit('10000000-0000-4000-a000-000000000012', 32000) r),
+  'example 6: on 8 stamps, earns 4 -> card complete, £50 reward, 2 on new card');
+select test.ok((select count(*) = 1 and min(value_pence) = 5000 and min(card_number) = 1
+                       and min(expires_at)::date = (now() + interval '6 months')::date
+                  from public.rewards where patient_id = '10000000-0000-4000-a000-000000000012'),
+  'reward is £50, for card 1, expires 6 months after issue');
+rollback;
+
+begin;
+set local role service_role;
+select test.visit('10000000-0000-4000-a000-000000000012', 32000);
+select test.ok((select (r->>'stamps_given')::int = 2 and (r->>'stamps_earned')::int = 5 and (r->>'capped')::boolean
+                  from test.visit('10000000-0000-4000-a000-000000000012', 40000) r),
+  'example 7: 4 stamps already today, spends £400 -> only 2 more (capped)');
+select test.ok((select (r->>'stamps_given')::int = 0 from test.visit('10000000-0000-4000-a000-000000000012', 40000) r),
+  'cap reached: further visits today give 0 stamps');
+rollback;
+
+begin;
+set local role service_role;
+select test.visit('10000000-0000-4000-a000-000000000012', 32000, p_site => 'manchester');
+select test.ok((test.visit('10000000-0000-4000-a000-000000000012', 32000, p_site => 'chester')->>'stamps_given')::int = 2,
+  'daily cap applies across all sites');
+rollback;
+
+begin;
+set local role service_role;
+select test.ok((select (r->>'stamps_given')::int = 0 from test.visit('10000000-0000-4000-a000-000000000012', 5000) r),
+  'a £50 visit earns 0 stamps');
+select test.ok((select count(*) = 1 from public.visits where patient_id = '10000000-0000-4000-a000-000000000012'),
+  '... but the visit is still recorded');
+select test.ok((select last_visit_at > now() - interval '1 minute' from public.patients
+                 where id = '10000000-0000-4000-a000-000000000012'), '... and last visit is updated');
+rollback;
+
+begin;
+set local role service_role;
+insert into public.rewards (id, patient_id, card_number, expires_at) values
+  ('30000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-000000000012', 1, now() + interval '6 months');
+select test.ok((select (r->>'paid_pence')::int = 0 and (r->>'stamps_given')::int = 0
+                  from test.visit('10000000-0000-4000-a000-000000000012', 4000, '{30000000-0000-4000-a000-000000000001}') r),
+  'discounts larger than the bill floor at £0 paid');
+rollback;
+
+begin;
+set local role service_role;
+insert into public.rewards (id, patient_id, card_number, issued_at, expires_at) values
+  ('30000000-0000-4000-a000-000000000001', '10000000-0000-4000-a000-000000000012', 1,
+   now() - interval '7 months', now() - interval '1 month'),
+  ('30000000-0000-4000-a000-000000000002', '10000000-0000-4000-a000-000000000011', 1,
+   now(), now() + interval '6 months');
+select test.ok(test.raises($q$select test.visit('10000000-0000-4000-a000-000000000012', 20000,
+                 '{30000000-0000-4000-a000-000000000001}')$q$, 'reward_not_available'), 'expired reward refused');
+select test.ok(test.raises($q$select test.visit('10000000-0000-4000-a000-000000000012', 20000,
+                 '{30000000-0000-4000-a000-000000000002}')$q$, 'reward_not_available'), 'someone else''s reward refused');
+rollback;
+
+-- Referral coupon ---------------------------------------------------------------
+begin;
+set local role service_role;
+select test.ok(test.raises($q$select test.visit('10000000-0000-4000-a000-000000000013', 11900,
+   p_vouchers => (select array_agg(id) from public.vouchers where patient_id = '10000000-0000-4000-a000-000000000013'),
+   p_new => true, p_treatment => true)$q$, 'voucher_minimum_not_met'),
+  'welcome coupon needs £120+ before discounts');
+select test.ok(test.raises($q$select test.visit('10000000-0000-4000-a000-000000000013', 15000,
+   p_vouchers => (select array_agg(id) from public.vouchers where patient_id = '10000000-0000-4000-a000-000000000013'),
+   p_new => false, p_treatment => true)$q$, 'new_patient_not_confirmed'),
+  'welcome coupon needs "confirmed new patient (checked in Fresha)"');
+select test.ok(test.raises($q$select test.visit('10000000-0000-4000-a000-000000000013', 15000,
+   p_vouchers => (select array_agg(id) from public.vouchers where patient_id = '10000000-0000-4000-a000-000000000013'),
+   p_new => true, p_treatment => false)$q$, 'voucher_treatment_not_confirmed'),
+  'voucher needs staff to confirm a treatment (not products/prescription)');
+select test.ok((select (r->>'paid_pence')::int = 13000 and (r->>'stamps_given')::int = 1
+                       and r->>'thank_you_voucher_to' = 'Alex'
+                  from test.visit('10000000-0000-4000-a000-000000000013', 15000,
+                    p_vouchers => (select array_agg(id) from public.vouchers where patient_id = '10000000-0000-4000-a000-000000000013'),
+                    p_new => true, p_treatment => true) r),
+  'friend: £150 - £20 coupon = £130 paid -> 1 stamp; referrer thanked');
+select test.ok((select count(*) = 1 and min(value_pence) = 2000
+                       and min(expires_at)::date = (now() + interval '3 months')::date
+                  from public.vouchers where patient_id = '10000000-0000-4000-a000-000000000011' and kind = 'thank_you'),
+  'referrer gets one £20 thank-you voucher, 3-month expiry');
+select test.ok((select confirmed_new_patient_at is not null from public.referrals
+                 where referred_id = '10000000-0000-4000-a000-000000000013'), 'referral marked confirmed');
+rollback;
+
+-- Manager code lock-out and staff linking ---------------------------------------
+begin;
+set local role service_role;
+select public.try_manager_code('00000000-0000-4000-a000-000000000002', null, '000000') from generate_series(1, 5);
+select test.ok(test.raises($q$select public.try_manager_code('00000000-0000-4000-a000-000000000002', null, '123456')$q$,
+  'manager_code_locked'), '5 wrong manager codes in 15 minutes lock the login');
+rollback;
+
+begin;
+select test.ok(public.try_manager_code('00000000-0000-4000-a000-000000000002', null, '123456'), 'right manager code accepted');
+insert into auth.users (id, email) values
+  ('00000000-0000-4000-a000-000000000031', 'vik@dermaskin.co.uk'),
+  ('00000000-0000-4000-a000-000000000032', 'someone@example.com');
+select test.ok(public.link_staff_login('00000000-0000-4000-a000-000000000031', 'Vik@Dermaskin.co.uk')
+               = (select id from public.staff where email = 'vik@dermaskin.co.uk'), 'manager login links on first sign-in');
+select test.ok(public.link_staff_login('00000000-0000-4000-a000-000000000032', 'vik@dermaskin.co.uk') is null,
+  'another account cannot take over a linked staff login');
+select test.ok(public.link_staff_login('00000000-0000-4000-a000-000000000032', 'someone@example.com') is null,
+  'non-staff email is not linked');
+select test.ok((select role = 'receptionist' and display_name = 'Receptionist' from public.staff
+                 where email = 'manchester@dermaskin.co.uk'), 'shared reception login exists');
+rollback;
+
+begin;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000002"}';
+do $$ begin
+  perform public.record_visit('10000000-0000-4000-a000-000000000012', null, null, 100000);
+  raise exception 'FAIL: browser recorded a visit';
+exception when insufficient_privilege then raise notice 'pass: browsers cannot record visits (even staff)'; end $$;
+rollback;
+
 \echo 'ALL DATABASE TESTS PASSED'

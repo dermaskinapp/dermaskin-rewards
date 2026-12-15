@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
 import { Butterfly } from "@/components/Butterfly";
@@ -50,6 +51,13 @@ async function Card() {
         </p>
       </section>
 
+      <Link
+        href="/card/qr"
+        className="mt-6 flex min-h-14 w-full items-center justify-center rounded-xl bg-navy px-5 text-lg font-bold text-white"
+      >
+        Show my QR code
+      </Link>
+
       <dl className="mt-6 space-y-2 text-base">
         <div className="flex justify-between">
           <dt>Member code</dt>
@@ -62,7 +70,7 @@ async function Card() {
       </dl>
 
       <p className="mt-6 rounded-xl bg-tint p-4 text-sm">
-        Coming soon: your QR code to show at reception, offers, and invite-a-friend.
+        Coming soon: your rewards and offers list, and invite-a-friend.
       </p>
 
       <form action={signOut} className="mt-8">

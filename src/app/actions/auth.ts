@@ -40,7 +40,8 @@ async function emailBelongsToStaff(email: string) {
   const { data } = await createAdminClient()
     .from("staff")
     .select("id")
-    .ilike("email", email)
+    .ilike("email", email.replace(/[%_\\]/g, ""))
+    .eq("active", true)
     .maybeSingle();
   return !!data;
 }
@@ -121,9 +122,11 @@ async function startSignInImpl(formData: FormData): Promise<FormState> {
   if (!email) return { values: { email: raw }, errors: { email: "Please enter a valid email address." } };
 
   const supabase = await createClient();
+  // Staff accounts are created on their first sign-in (they're on the staff list).
+  const staff = await emailBelongsToStaff(email);
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: false },
+    options: { shouldCreateUser: staff },
   });
   if (error) {
     if (/signups? not allowed|not found|user/i.test(error.message) && error.status !== 429) {
@@ -157,8 +160,17 @@ async function verifyCodeImpl(formData: FormData): Promise<FormState> {
     return { errors: { code: "That code didn't work or has expired. Check it, or send a new one." } };
   }
   const user = data.user;
-
   const admin = createAdminClient();
+
+  // Staff: link the login to their staff row and open the reception screen.
+  if (user.email && (await emailBelongsToStaff(user.email))) {
+    const { data: staffId } = await admin.rpc("link_staff_login", { p_user_id: user.id, p_email: user.email });
+    await clearPending();
+    if (staffId) redirect("/staff");
+    await supabase.auth.signOut();
+    return { message: "This staff login is not set up correctly. Please ask Dr Vik." };
+  }
+
   const { data: patient } = await admin
     .from("patients")
     .select("id")
@@ -189,7 +201,7 @@ async function resendCodeImpl(): Promise<FormState> {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: signup !== null },
+    options: { shouldCreateUser: signup !== null || (await emailBelongsToStaff(email)) },
   });
   if (error) return { message: friendlyOtpError(error) };
   return { message: "We've sent a new code." };

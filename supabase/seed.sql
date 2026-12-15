@@ -8,9 +8,9 @@ insert into auth.users (id, email) values
   ('00000000-0000-4000-a000-000000000012', 'sam.patient@example.com'),
   ('00000000-0000-4000-a000-000000000013', 'jo.friend@example.com');
 
-insert into public.staff (id, display_name, email, role) values
-  ('00000000-0000-4000-a000-000000000001', 'Test Manager', 'manager@example.com', 'manager'),
-  ('00000000-0000-4000-a000-000000000002', 'Test Reception', 'reception@example.com', 'receptionist');
+insert into public.staff (id, user_id, display_name, email, role) values
+  ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-a000-000000000001', 'Test Manager', 'manager@example.com', 'manager'),
+  ('00000000-0000-4000-a000-000000000002', '00000000-0000-4000-a000-000000000002', 'Test Reception', 'reception@example.com', 'receptionist');
 
 insert into public.patients
   (id, user_id, full_name, mobile, email, date_of_birth, marketing_opt_in, member_code, referral_code)

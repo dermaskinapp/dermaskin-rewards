@@ -11,12 +11,15 @@
     "test:db": "scripts/db/test-db.sh",
     "db:bundle": "scripts/db/bundle.sh",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "node scripts/e2e/auth-flow.cjs /tmp"
+    "test:e2e": "node scripts/e2e/auth-flow.cjs /tmp",
+    "test:e2e:reception": "node scripts/e2e/reception-flow.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "jsqr": "^1.4.0",
     "next": "16.5.1",
+    "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1"
@@ -24,6 +27,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
