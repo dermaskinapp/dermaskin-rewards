@@ -23,6 +23,12 @@ const titles: Record<string, string> = {
   manager_code_failed: "Wrong manager code entered",
   offers_sent: "Offers approved and sent",
   offer_template_changed: "Offer settings changed",
+  staff_added: "Staff login added",
+  staff_changed: "Staff login changed",
+  staff_removed: "Staff login removed",
+  site_added: "Site added",
+  site_changed: "Site details changed",
+  account_deleted: "Patient account deleted",
 };
 
 export const auditActions = Object.keys(titles);
@@ -84,6 +90,26 @@ export function auditSummary(e: AuditEntry): string {
       parts.push(`${String(d.template ?? "")}: ${changes.join(", ") || "no change"}`);
       break;
     }
+    case "staff_added":
+      parts.push(`${String(d.name)} (${String(d.email)}, ${String(d.role)})`);
+      break;
+    case "staff_changed":
+    case "staff_removed": {
+      const after = (d.after ?? {}) as Record<string, unknown>;
+      parts.push(`${String(after.name)} (${String(after.email)}, ${String(after.role)}${after.active ? "" : ", removed"})`);
+      break;
+    }
+    case "site_added":
+      parts.push(String(d.name));
+      break;
+    case "site_changed": {
+      const after = (d.after ?? {}) as Record<string, unknown>;
+      parts.push(`${String(after.name)}${after.active === false ? " (closed)" : ""}`);
+      break;
+    }
+    case "account_deleted":
+      parts.push(d.source === "retention" ? "no visit or sign-in for 3 years" : "deleted by the patient");
+      break;
   }
   if (e.managerCodeUsed) parts.push("manager code used");
   return parts.join(" · ");

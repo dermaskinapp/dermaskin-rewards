@@ -165,7 +165,7 @@ async function openHistory(page, mobile, name) {
   await staff.getByText("Reason: Treatment refunded at patient request").waitFor();
   check((await staff.locator("ol > li").count()) === 1, "filter by action shows only the refund");
   await staff.screenshot({ path: path.join(OUT, "audit.png"), fullPage: true });
-  await staff.getByLabel("Site").selectOption({ label: "Chester" });
+  await staff.locator('select[name="site"]').selectOption({ label: "Chester" });
   await staff.getByRole("button", { name: "Show" }).click();
   await staff.getByText("No entries match.").waitFor();
   check(true, "filter by site (Chester) excludes Manchester entries");

@@ -126,7 +126,13 @@ async function Card() {
 
       <PatientTabs current="/card" badge={waiting} />
 
-      <form action={signOut} className="mt-8">
+      <p className="mt-6 text-center">
+        <Link href="/account/delete" className="inline-flex min-h-11 items-center text-sm underline">
+          Delete my account
+        </Link>
+      </p>
+
+      <form action={signOut} className="mt-2">
         <button type="submit" className="min-h-12 w-full text-base font-semibold underline">
           Sign out
         </button>

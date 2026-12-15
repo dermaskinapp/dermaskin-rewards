@@ -720,4 +720,91 @@ exception when insufficient_privilege then raise notice 'pass: browsers cannot c
 select test.ok((select count(*) from public.patient_offers) = 0, 'patient sees only their own offers (none yet)');
 rollback;
 
+
+-- =============================================================================
+-- Step 8: staff and sites (manager only), account deletion, retention.
+-- Manager …001, reception …002.
+-- =============================================================================
+begin;
+set local role service_role;
+select test.ok(test.raises($q$select public.save_staff('00000000-0000-4000-a000-000000000002', null, 'Ellie',
+  'ellie@dermaskin.co.uk', 'receptionist', true)$q$, 'manager_only'), 'receptionist cannot add staff');
+create temp table ellie as select public.save_staff('00000000-0000-4000-a000-000000000001', null, 'Ellie',
+  'Ellie@Dermaskin.co.uk', 'receptionist', true) id;
+select test.ok((select email = 'ellie@dermaskin.co.uk' and user_id is null and active from public.staff
+                 where id = (select id from ellie)), 'manager adds a receptionist (linked on first sign-in)');
+select test.ok(test.raises($q$select public.save_staff('00000000-0000-4000-a000-000000000001', null, 'Copy',
+  'ELLIE@dermaskin.co.uk', 'receptionist', true)$q$, 'email_taken'), 'the same email cannot be added twice');
+select test.ok(test.raises($q$select public.save_staff('00000000-0000-4000-a000-000000000001', null, 'Alex',
+  'alex.patient@example.com', 'receptionist', true)$q$, 'email_is_patient'), 'a patient''s email cannot become a staff login');
+select public.save_staff('00000000-0000-4000-a000-000000000001', (select id from ellie), 'Ellie',
+  'ellie@dermaskin.co.uk', 'receptionist', false);
+select test.ok((select not active from public.staff where id = (select id from ellie)), 'manager removes a login (deactivated)');
+select test.ok((select count(*) = 1 from public.audit_log where action = 'staff_removed'), 'removal logged');
+select test.ok(test.raises($q$select public.save_staff('00000000-0000-4000-a000-000000000001',
+  '00000000-0000-4000-a000-000000000001', 'Test Manager', 'manager@example.com', 'manager', false)$q$, 'not_yourself'),
+  'a manager cannot remove their own login');
+select public.save_staff('00000000-0000-4000-a000-000000000001', (select id from public.staff where email = 'vik@dermaskin.co.uk'),
+  'Dr Vik', 'vik@dermaskin.co.uk', 'manager', false);
+select test.ok(test.raises($q$select public.save_staff('00000000-0000-4000-a000-000000000001',
+  '00000000-0000-4000-a000-000000000001', 'Test Manager', 'manager@example.com', 'receptionist', true)$q$, 'last_manager'),
+  'the only remaining manager cannot be demoted');
+rollback;
+
+begin;
+set local role service_role;
+create temp table cardiff as select public.save_site('00000000-0000-4000-a000-000000000001', null, 'Cardiff', 'cardiff',
+  '029 2000 0000', '029 2000 0000', 'cardiff@dermaskin.co.uk', '07465 419942', null, null, null, true, null) id;
+select test.ok((select count(*) = 3 from public.sites where active), 'manager adds a site (Cardiff)');
+select test.ok(test.raises($q$select public.save_site('00000000-0000-4000-a000-000000000001', null, 'Copy', 'cardiff',
+  null, null, null, null, null, null, null, true, null)$q$, 'slug_taken'), 'site short names are unique');
+select test.ok(test.raises($q$select public.save_site('00000000-0000-4000-a000-000000000002', null, 'Bristol', 'bristol',
+  null, null, null, null, null, null, null, true, null)$q$, 'manager_only'), 'receptionist cannot add sites');
+select public.save_site('00000000-0000-4000-a000-000000000001', (select id from cardiff), 'Cardiff', 'cardiff',
+  '029 2000 0001', '029 2000 0001', 'cardiff@dermaskin.co.uk', '07465 419942', null, null, null, false, null);
+select test.ok((select not active and phone_number = '029 2000 0001' from public.sites where id = (select id from cardiff)),
+  'manager edits and closes a site');
+select test.ok((select count(*) = 1 from public.audit_log where action = 'site_changed'), 'site change logged');
+rollback;
+
+begin;
+set local role service_role;
+-- Alex (…011) has visits, stamps, referrals; Jo (…013) was referred by Alex.
+select test.visit('10000000-0000-4000-a000-000000000011', 20000);
+select test.ok(public.delete_patient_account('10000000-0000-4000-a000-000000000011', 'patient')
+               = '00000000-0000-4000-a000-000000000011', 'account deletion returns the sign-in to remove');
+select test.ok((select count(*) = 0 from public.patients where id = '10000000-0000-4000-a000-000000000011')
+               and (select count(*) = 0 from public.visits where patient_id = '10000000-0000-4000-a000-000000000011')
+               and (select count(*) = 0 from public.stamp_entries where patient_id = '10000000-0000-4000-a000-000000000011')
+               and (select count(*) = 0 from public.marketing_consent_events where patient_id = '10000000-0000-4000-a000-000000000011')
+               and (select count(*) = 0 from public.referrals where referrer_id = '10000000-0000-4000-a000-000000000011'),
+  'deleting an account removes their visits, stamps, consent history and referrals');
+select test.ok((select referred_by is null from public.patients where id = '10000000-0000-4000-a000-000000000013'),
+  'the friend they referred keeps their account');
+select test.ok((select details->>'source' = 'patient' and not (details ? 'full_name') and not (details ? 'email')
+                  from public.audit_log where action = 'account_deleted'),
+  'deletion logged without personal details');
+rollback;
+
+begin;
+set local role service_role;
+select test.ok((select count(*) = 0 from public.retention_candidates()), 'retention: nobody is 3 years inactive');
+update public.patients set created_at = now() - interval '4 years', last_sign_in_at = now() - interval '3 years 1 day',
+  last_visit_at = now() - interval '3 years 2 days' where id = '10000000-0000-4000-a000-000000000012';
+update public.patients set created_at = now() - interval '4 years', last_sign_in_at = now() - interval '2 years',
+  last_visit_at = now() - interval '3 years 2 days' where id = '10000000-0000-4000-a000-000000000013';
+select test.ok((select array_agg(patient_id) = array['10000000-0000-4000-a000-000000000012']::uuid[]
+                  from public.retention_candidates()),
+  'retention: only accounts with no visit AND no sign-in for 3 years');
+rollback;
+
+begin;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000001"}';
+do $$ begin
+  perform public.delete_patient_account('10000000-0000-4000-a000-000000000011', 'patient');
+  raise exception 'FAIL: browser deleted an account';
+exception when insufficient_privilege then raise notice 'pass: browsers cannot delete accounts or manage staff directly'; end $$;
+rollback;
+
 \echo 'ALL DATABASE TESTS PASSED'

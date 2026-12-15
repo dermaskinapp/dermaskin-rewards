@@ -65,6 +65,9 @@ async function History({ params }: { params: PageProps<"/staff/patient/[id]/hist
         <p className="mt-2 text-lg">
           Card <strong>{patient.stampsTotal % 10}/10</strong> · {stampWord(patient.stampsTotal)} in total
         </p>
+        <p className="text-sm">
+          Offers: <strong>{patient.marketingOptIn ? "on" : "off"}</strong> (the patient changes this in their app)
+        </p>
       </section>
 
       <section aria-labelledby="visits-heading">

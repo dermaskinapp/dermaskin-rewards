@@ -10,6 +10,7 @@ export type PatientRow = {
   memberCode: string;
   stampsTotal: number;
   lastVisitAt: string | null;
+  marketingOptIn: boolean;
 };
 
 export type Redeemable = {
@@ -30,7 +31,7 @@ export type VisitContext = {
   items: Redeemable[];
 };
 
-const patientColumns = "id, full_name, mobile, member_code, stamps_total, last_visit_at";
+const patientColumns = "id, full_name, mobile, member_code, stamps_total, last_visit_at, marketing_opt_in";
 
 function toRow(p: Record<string, unknown>): PatientRow {
   return {
@@ -40,6 +41,7 @@ function toRow(p: Record<string, unknown>): PatientRow {
     memberCode: p.member_code as string,
     stampsTotal: p.stamps_total as number,
     lastVisitAt: (p.last_visit_at as string | null) ?? null,
+    marketingOptIn: Boolean(p.marketing_opt_in),
   };
 }
 
