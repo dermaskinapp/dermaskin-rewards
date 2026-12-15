@@ -203,3 +203,138 @@ export async function changeManagerCode(_prev: CodeState, formData: FormData): P
     return { error: "Could not save the code. Please try again." };
   }
 }
+
+// ---------------------------------------------------------------------------
+// Refunds and corrections (any staff; reason required; all logged)
+// ---------------------------------------------------------------------------
+export type CorrectionState = { error?: string; message?: string };
+
+const correctionErrors: Record<string, string> = {
+  ...visitErrors,
+  reason_required: "Please give a reason (at least 3 letters).",
+  invalid_stamps: "Please enter a number of stamps.",
+  not_enough_stamps: "The patient doesn't have that many stamps.",
+  visit_not_found: "That visit could not be found.",
+  already_refunded: "That visit has already been refunded.",
+  manager_code_required: "More than 5 paper stamps needs the manager code.",
+};
+
+const stampWord = (n: number) => `${n} ${n === 1 ? "stamp" : "stamps"}`;
+
+function rewardNote(r: Record<string, unknown>): string {
+  const notes: string[] = [];
+  const withdrawn = Number(r.rewards_withdrawn ?? 0);
+  const absorbed = Number(r.rewards_absorbed ?? 0);
+  if (withdrawn) notes.push(`${withdrawn === 1 ? "An unused £50 reward was" : `${withdrawn} unused £50 rewards were`} withdrawn.`);
+  if (absorbed) notes.push(`${absorbed === 1 ? "A £50 reward had already been used" : `${absorbed} £50 rewards had already been used`}: the clinic absorbs it (logged).`);
+  return notes.length ? ` ${notes.join(" ")}` : "";
+}
+
+async function runCorrection(
+  label: string,
+  run: (ctx: Awaited<ReturnType<typeof requireStaffAndSite>>) => Promise<CorrectionState>,
+): Promise<CorrectionState> {
+  try {
+    const ctx = await requireStaffAndSite();
+    const result = await run(ctx);
+    if (!result.error) revalidatePath("/staff", "layout");
+    return result;
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error(`[staff:${label}] unexpected`, error);
+    return { error: "Sorry, that could not be saved. Please try again." };
+  }
+}
+
+function rpcError(label: string, error: unknown): CorrectionState {
+  const known = correctionErrors[errorCode(error)];
+  if (!known) console.error(`[staff:${label}]`, error);
+  return { error: known ?? "Sorry, that could not be saved. Please try again." };
+}
+
+const readReason = (formData: FormData) => String(formData.get("reason") ?? "").trim();
+
+export async function refundVisit(_prev: CorrectionState, formData: FormData): Promise<CorrectionState> {
+  return runCorrection("refundVisit", async ({ staff, site }) => {
+    const reason = readReason(formData);
+    if (reason.length < 3) return { error: correctionErrors.reason_required };
+    const { data, error } = await createAdminClient().rpc("refund_visit", {
+      p_visit_id: String(formData.get("visitId") ?? ""),
+      p_site_id: site.id,
+      p_staff_id: staff.id,
+      p_reason: reason,
+    });
+    if (error) return rpcError("refundVisit", error);
+    const r = data as Record<string, unknown>;
+    const restored = Number(r.items_restored ?? 0);
+    const thankYou =
+      r.thank_you_voucher === "withdrawn"
+        ? " The referrer's unused £20 thank-you voucher was withdrawn."
+        : r.thank_you_voucher === "absorbed"
+          ? " The referrer had already used their £20 thank-you voucher: the clinic absorbs it (logged)."
+          : "";
+    return {
+      message:
+        `Visit refunded. ${stampWord(Number(r.stamps_removed))} removed; card now ${r.on_card}/10.` +
+        (restored ? ` ${restored === 1 ? "The item" : `${restored} items`} used on that bill ${restored === 1 ? "was" : "were"} given back.` : "") +
+        rewardNote(r) +
+        thankYou,
+    };
+  });
+}
+
+export async function removeStamps(_prev: CorrectionState, formData: FormData): Promise<CorrectionState> {
+  return runCorrection("removeStamps", async ({ staff, site }) => {
+    const reason = readReason(formData);
+    const count = Number(formData.get("stamps"));
+    if (!Number.isInteger(count) || count < 1) return { error: correctionErrors.invalid_stamps };
+    if (reason.length < 3) return { error: correctionErrors.reason_required };
+    const { data, error } = await createAdminClient().rpc("remove_stamps", {
+      p_patient_id: String(formData.get("patientId") ?? ""),
+      p_site_id: site.id,
+      p_staff_id: staff.id,
+      p_stamps: count,
+      p_reason: reason,
+    });
+    if (error) return rpcError("removeStamps", error);
+    const r = data as Record<string, unknown>;
+    return { message: `${stampWord(count)} removed; card now ${r.on_card}/10.${rewardNote(r)}` };
+  });
+}
+
+export async function transferPaperStamps(_prev: CorrectionState, formData: FormData): Promise<CorrectionState> {
+  return runCorrection("transferPaperStamps", async ({ staff, site }) => {
+    const reason = readReason(formData) || "Transferred from paper card";
+    const count = Number(formData.get("stamps"));
+    if (!Number.isInteger(count) || count < 1 || count > 30) return { error: "Enter between 1 and 30 stamps." };
+    const managerCode = String(formData.get("managerCode") ?? "").trim() || null;
+    const admin = createAdminClient();
+    if (count > 5) {
+      if (!managerCode) return { error: correctionErrors.manager_code_required };
+      const { data: ok, error } = await admin.rpc("try_manager_code", {
+        p_staff_id: staff.id,
+        p_site_id: site.id,
+        p_code: managerCode,
+      });
+      if (error) return rpcError("transferPaperStamps", error);
+      if (!ok) return { error: "That manager code is wrong." };
+    }
+    const { data, error } = await admin.rpc("transfer_paper_stamps", {
+      p_patient_id: String(formData.get("patientId") ?? ""),
+      p_site_id: site.id,
+      p_staff_id: staff.id,
+      p_stamps: count,
+      p_reason: reason,
+      p_manager_code: count > 5 ? managerCode : null,
+    });
+    if (error) return rpcError("transferPaperStamps", error);
+    const r = data as Record<string, unknown>;
+    const issued = Number(r.rewards_issued ?? 0);
+    return {
+      message:
+        `${stampWord(count)} added from the paper card; card now ${r.on_card}/10.` +
+        (issued ? ` Card complete: £50 reward issued${issued > 1 ? ` ×${issued}` : ""}.` : "") +
+        (r.manager_code_used ? " Manager code used (logged)." : ""),
+    };
+  });
+}

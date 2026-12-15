@@ -146,3 +146,143 @@ export async function getVisitContext(patientId: string): Promise<VisitContext |
     items,
   };
 }
+
+// ---------------------------------------------------------------------------
+// History, refunds and corrections
+// ---------------------------------------------------------------------------
+export type VisitHistoryRow = {
+  id: string;
+  visitedAt: string;
+  siteName: string;
+  staffName: string;
+  totalPence: number;
+  discountPence: number;
+  paidPence: number;
+  stamps: number;
+  managerCodeUsed: boolean;
+  redeemed: string[];
+  refundedAt: string | null;
+  refundReason: string | null;
+};
+
+export type StampChangeRow = {
+  id: number;
+  createdAt: string;
+  kind: "removal" | "refund" | "paper_transfer";
+  stamps: number;
+  reason: string;
+  staffName: string;
+  siteName: string;
+  managerCodeUsed: boolean;
+};
+
+export type RewardRow = {
+  id: string;
+  cardNumber: number;
+  valuePence: number;
+  issuedAt: string;
+  expiresAt: string;
+  status: "ready" | "used" | "expired" | "withdrawn" | "absorbed";
+  note: string | null;
+};
+
+export type PatientHistory = {
+  patient: PatientRow;
+  visits: VisitHistoryRow[];
+  changes: StampChangeRow[];
+  rewards: RewardRow[];
+  paperStamps: number;
+};
+
+const redemptionLabel = (r: { item_type: string; value_pence: number }) =>
+  `${gbpWhole(r.value_pence)} ${r.item_type === "reward" ? "loyalty reward" : r.item_type === "offer" ? "offer" : "voucher"}`;
+
+export function rewardStatus(r: {
+  used_at: string | null;
+  withdrawn_at: string | null;
+  absorbed_at: string | null;
+  expires_at: string;
+}, now = new Date()): RewardRow["status"] {
+  if (r.absorbed_at) return "absorbed";
+  if (r.withdrawn_at) return "withdrawn";
+  if (r.used_at) return "used";
+  if (new Date(r.expires_at) <= now) return "expired";
+  return "ready";
+}
+
+/** Visits, stamp corrections and rewards for one patient (newest first). */
+export async function getPatientHistory(patientId: string): Promise<PatientHistory | null> {
+  const admin = createAdminClient();
+  const { data: p } = await admin.from("patients").select(patientColumns).eq("id", patientId).maybeSingle();
+  if (!p) return null;
+
+  const [visits, changes, rewards] = await Promise.all([
+    admin
+      .from("visits")
+      .select(
+        "id, visited_at, total_pence, discount_pence, paid_pence, stamps, manager_code_used, refunded_at, refund_reason, " +
+          "site:sites(name), staff:staff!visits_staff_id_fkey(display_name), visit_redemptions(item_type, value_pence)",
+      )
+      .eq("patient_id", patientId)
+      .order("visited_at", { ascending: false })
+      .limit(50),
+    admin
+      .from("stamp_entries")
+      .select("id, created_at, kind, stamps, reason, manager_code_used, site:sites(name), staff:staff(display_name)")
+      .eq("patient_id", patientId)
+      .neq("kind", "visit")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    admin
+      .from("rewards")
+      .select("id, card_number, value_pence, issued_at, expires_at, used_at, withdrawn_at, withdrawn_reason, absorbed_at")
+      .eq("patient_id", patientId)
+      .order("issued_at", { ascending: false }),
+  ]);
+  if (visits.error) console.error("[history:visits]", visits.error);
+  if (changes.error) console.error("[history:changes]", changes.error);
+
+  type Named = { name?: string; display_name?: string } | null;
+  const visitRows = (visits.data ?? []) as unknown as Record<string, unknown>[];
+  const changeRows = (changes.data ?? []) as unknown as Record<string, unknown>[];
+
+  const changeList: StampChangeRow[] = changeRows.map((c) => ({
+    id: c.id as number,
+    createdAt: c.created_at as string,
+    kind: c.kind as StampChangeRow["kind"],
+    stamps: c.stamps as number,
+    reason: (c.reason as string) ?? "",
+    staffName: (c.staff as Named)?.display_name ?? "Staff",
+    siteName: (c.site as Named)?.name ?? "",
+    managerCodeUsed: Boolean(c.manager_code_used),
+  }));
+
+  return {
+    patient: toRow(p),
+    visits: visitRows.map((v) => ({
+      id: v.id as string,
+      visitedAt: v.visited_at as string,
+      siteName: (v.site as Named)?.name ?? "",
+      staffName: (v.staff as Named)?.display_name ?? "Staff",
+      totalPence: v.total_pence as number,
+      discountPence: v.discount_pence as number,
+      paidPence: v.paid_pence as number,
+      stamps: v.stamps as number,
+      managerCodeUsed: Boolean(v.manager_code_used),
+      redeemed: ((v.visit_redemptions as { item_type: string; value_pence: number }[]) ?? []).map(redemptionLabel),
+      refundedAt: (v.refunded_at as string | null) ?? null,
+      refundReason: (v.refund_reason as string | null) ?? null,
+    })),
+    changes: changeList,
+    rewards: (rewards.data ?? []).map((r) => ({
+      id: r.id,
+      cardNumber: r.card_number,
+      valuePence: r.value_pence,
+      issuedAt: r.issued_at,
+      expiresAt: r.expires_at,
+      status: rewardStatus(r),
+      note: r.withdrawn_reason ?? null,
+    })),
+    paperStamps: changeList.filter((c) => c.kind === "paper_transfer").reduce((sum, c) => sum + c.stamps, 0),
+  };
+}

@@ -196,6 +196,7 @@ async function chooseSite(page, name) {
   await camBrowser.close();
   await browser.close();
   console.log(fails ? `${fails} FAILED` : "ALL RECEPTION TESTS PASSED");
+  if (fails) process.exit(1);
 })().catch((e) => {
   console.error(e);
   process.exit(1);

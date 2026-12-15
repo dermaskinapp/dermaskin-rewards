@@ -18,3 +18,24 @@ export function ukDate(at: Date = new Date()): string {
     day: "2-digit",
   }).format(at);
 }
+
+/** The UTC instant a UK calendar day (YYYY-MM-DD) starts, allowing for BST. */
+export function ukDayStart(date: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+    throw new Error("Date must be YYYY-MM-DD");
+  }
+  // London's offset at 00:00 UTC that day equals its offset at local midnight
+  // (clocks change at 01:00 UTC, after both).
+  const zone = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", timeZoneName: "longOffset" })
+    .formatToParts(new Date(`${date}T00:00:00Z`))
+    .find((p) => p.type === "timeZoneName")?.value;
+  const offset = zone && zone !== "GMT" ? zone.replace("GMT", "") : "+00:00";
+  return new Date(`${date}T00:00:00${offset}`).toISOString();
+}
+
+/** The day after a YYYY-MM-DD date. */
+export function nextDay(date: string): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}

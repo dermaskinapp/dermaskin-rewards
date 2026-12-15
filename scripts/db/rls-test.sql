@@ -418,4 +418,161 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'pass: browsers cannot record visits (even staff)'; end $$;
 rollback;
 
+
+-- =============================================================================
+-- Step 4: corrections, refunds, paper transfer (BUILD_BRIEF section 3).
+-- Sam (…012) starts on 0 stamps; seed manager code is 123456.
+-- =============================================================================
+create or replace function test.site() returns uuid language sql as $$
+  select id from public.sites where slug = 'chester' $$;
+create or replace function test.paper(p_patient uuid, p_n int, p_code text default null) returns jsonb language sql as $$
+  select public.transfer_paper_stamps(p_patient, test.site(), '00000000-0000-4000-a000-000000000002', p_n,
+    'Transferred from paper card', p_code) $$;
+create or replace function test.refund(p_visit uuid, p_reason text default 'Treatment refunded') returns jsonb language sql as $$
+  select public.refund_visit(p_visit, test.site(), '00000000-0000-4000-a000-000000000002', p_reason) $$;
+create or replace function test.stamps(p_patient uuid) returns int language sql as $$
+  select stamps_total from public.patients where id = p_patient $$;
+grant execute on all functions in schema test to service_role;
+
+-- Paper transfer --------------------------------------------------------------
+begin;
+set local role service_role;
+select test.ok((test.paper('10000000-0000-4000-a000-000000000012', 5)->>'stamps_total')::int = 5,
+  'paper transfer of 5 needs no manager code');
+select test.ok(test.raises($q$select test.paper('10000000-0000-4000-a000-000000000012', 6)$q$, 'manager_code_required'),
+  'paper transfer of 6 without the manager code is refused');
+select test.ok(test.raises($q$select test.paper('10000000-0000-4000-a000-000000000012', 6, '999999')$q$, 'manager_code_required'),
+  'paper transfer with a wrong manager code is refused');
+select test.ok((select (r->>'rewards_issued')::int = 1 and (r->>'on_card')::int = 2 and (r->>'manager_code_used')::boolean
+                  from test.paper('10000000-0000-4000-a000-000000000012', 7, '123456') r),
+  'paper transfer of 7 with code: 5 + 7 = card complete, £50 reward, 2 on new card');
+select test.ok((select count(*) = 2 and bool_and(reason = 'Transferred from paper card')
+                  from public.stamp_entries where patient_id = '10000000-0000-4000-a000-000000000012' and kind = 'paper_transfer'),
+  'paper stamps are marked as transferred from paper');
+select test.ok((select count(*) = 1 from public.audit_log where action = 'paper_transfer' and manager_code_used),
+  'paper transfer with the manager code is logged');
+select test.ok(test.raises($q$select public.transfer_paper_stamps('10000000-0000-4000-a000-000000000012', test.site(),
+  '00000000-0000-4000-a000-000000000002', 2, '  ')$q$, 'reason_required'), 'paper transfer needs a reason');
+rollback;
+
+-- Remove stamps ---------------------------------------------------------------
+begin;
+set local role service_role;
+select test.ok((public.remove_stamps('10000000-0000-4000-a000-000000000011', test.site(),
+  '00000000-0000-4000-a000-000000000002', 2, 'Stamped twice by mistake')->>'stamps_total')::int = 2,
+  'remove 2 stamps given by mistake: 4 -> 2');
+select test.ok(test.raises($q$select public.remove_stamps('10000000-0000-4000-a000-000000000011', test.site(),
+  '00000000-0000-4000-a000-000000000002', 3, 'Too many')$q$, 'not_enough_stamps'), 'cannot remove more stamps than the patient has');
+select test.ok(test.raises($q$select public.remove_stamps('10000000-0000-4000-a000-000000000011', test.site(),
+  '00000000-0000-4000-a000-000000000002', 1, '')$q$, 'reason_required'), 'removing stamps needs a reason');
+select test.ok((select reason = 'Stamped twice by mistake' and staff_name = 'Test Reception' and (details->>'stamps')::int = 2
+                  from public.audit_log where action = 'stamps_removed'), 'stamp removal logged with reason and staff');
+rollback;
+
+begin;
+set local role service_role;
+-- 8 + 4 = card complete; removing 3 takes it back below: unused reward withdrawn.
+select test.paper('10000000-0000-4000-a000-000000000012', 8, '123456');
+select test.visit('10000000-0000-4000-a000-000000000012', 32000);
+select test.ok((select (r->>'rewards_withdrawn')::int = 1 from public.remove_stamps('10000000-0000-4000-a000-000000000012',
+  test.site(), '00000000-0000-4000-a000-000000000002', 3, 'Wrong patient') r),
+  'removing stamps below a completed card withdraws its unused £50 reward');
+select test.ok((select count(*) = 0 from public.rewards
+                 where patient_id = '10000000-0000-4000-a000-000000000012' and withdrawn_at is null),
+  'no usable reward left after the withdrawal');
+rollback;
+
+-- Refunds ---------------------------------------------------------------------
+begin;
+set local role service_role;
+-- Patient on 8 earns 4 (reward issued, 2 on new card); the visit is refunded.
+select test.paper('10000000-0000-4000-a000-000000000012', 8, '123456');
+create temp table v1 as select (test.visit('10000000-0000-4000-a000-000000000012', 32000)->>'visit_id')::uuid id;
+select test.ok((select (r->>'stamps_removed')::int = 4 and (r->>'stamps_total')::int = 8 and (r->>'rewards_withdrawn')::int = 1
+                  from test.refund((select id from v1)) r),
+  'refund removes the visit''s 4 stamps (12 -> 8) and withdraws the unused £50 reward');
+select test.ok((select refunded_at is not null and refund_reason = 'Treatment refunded' from public.visits where id = (select id from v1)),
+  'visit marked refunded with the reason');
+select test.ok(test.raises($q$select test.refund((select id from v1))$q$, 'already_refunded'), 'a visit cannot be refunded twice');
+select test.ok(test.raises($q$select public.refund_visit((select id from public.visits
+                 where patient_id = '10000000-0000-4000-a000-000000000011' limit 1), test.site(),
+                 '00000000-0000-4000-a000-000000000002', ' ')$q$, 'reason_required'), 'refund needs a reason');
+select test.ok((select count(*) = 1 from public.audit_log where action = 'visit_refunded')
+               and (select count(*) = 1 from public.audit_log where action = 'reward_withdrawn'), 'refund and withdrawal logged');
+-- Refunded visits no longer count towards today's cap of 6.
+select test.ok((test.visit('10000000-0000-4000-a000-000000000012', 48000, p_code => '123456')->>'stamps_given')::int = 6,
+  'refunded visit no longer counts towards the daily cap');
+rollback;
+
+begin;
+set local role service_role;
+-- Reward already used, then the visit that completed the card is refunded:
+-- the clinic absorbs it, and refilling the card earns a fresh reward.
+select test.paper('10000000-0000-4000-a000-000000000012', 8, '123456');
+create temp table v1 as select (test.visit('10000000-0000-4000-a000-000000000012', 32000)->>'visit_id')::uuid id;
+create temp table r1 as select id from public.rewards where patient_id = '10000000-0000-4000-a000-000000000012';
+create temp table v2 as select (test.visit('10000000-0000-4000-a000-000000000012', 20000,
+  p_rewards => array[(select id from r1)])->>'visit_id')::uuid id;
+select test.ok((select (r->>'rewards_absorbed')::int = 1 and (r->>'stamps_total')::int = 9 from test.refund((select id from v1)) r),
+  'refund after the £50 was used: 13 -> 9 stamps, reward absorbed by the clinic');
+select test.ok((select used_at is not null and absorbed_at is not null from public.rewards where id = (select id from r1)),
+  'absorbed reward stays recorded as used');
+select test.ok((select count(*) = 1 from public.audit_log where action = 'reward_absorbed'), 'absorbed reward logged');
+select test.ok((test.paper('10000000-0000-4000-a000-000000000012', 1)->>'rewards_issued')::int = 1,
+  'refilling the card earns a fresh £50 reward');
+rollback;
+
+begin;
+set local role service_role;
+-- Refunding the visit where a £50 reward was spent gives the reward back.
+select test.paper('10000000-0000-4000-a000-000000000012', 10, '123456');
+create temp table r1 as select id from public.rewards where patient_id = '10000000-0000-4000-a000-000000000012';
+create temp table v2 as select (test.visit('10000000-0000-4000-a000-000000000012', 20000,
+  p_rewards => array[(select id from r1)])->>'visit_id')::uuid id;
+select test.ok((select (r->>'items_restored')::int = 1 and (r->>'stamps_total')::int = 10 from test.refund((select id from v2)) r),
+  'refunded visit gives back the £50 reward used on it');
+select test.ok((select used_at is null and withdrawn_at is null from public.rewards where id = (select id from r1)),
+  'that reward is usable again');
+rollback;
+
+begin;
+set local role service_role;
+-- Friend's referred visit refunded: referrer's unused thank-you withdrawn,
+-- friend's welcome coupon given back.
+create temp table v as select (test.visit('10000000-0000-4000-a000-000000000013', 15000,
+  p_vouchers => array(select id from public.vouchers where patient_id = '10000000-0000-4000-a000-000000000013'),
+  p_new => true, p_treatment => true)->>'visit_id')::uuid id;
+select test.ok((test.refund((select id from v))->>'thank_you_voucher') = 'withdrawn',
+  'friend''s visit refunded: referrer''s unused £20 thank-you withdrawn');
+select test.ok((select count(*) = 0 from public.vouchers
+                 where patient_id = '10000000-0000-4000-a000-000000000011' and withdrawn_at is null),
+  'referrer has no thank-you voucher left');
+select test.ok((select used_at is null from public.vouchers where patient_id = '10000000-0000-4000-a000-000000000013'),
+  'friend''s welcome coupon given back');
+select test.ok((select count(*) = 1 from public.audit_log where action = 'voucher_withdrawn'), 'withdrawal logged');
+rollback;
+
+begin;
+set local role service_role;
+-- Same, but the referrer already spent the thank-you: absorbed and logged.
+create temp table v as select (test.visit('10000000-0000-4000-a000-000000000013', 15000,
+  p_vouchers => array(select id from public.vouchers where patient_id = '10000000-0000-4000-a000-000000000013'),
+  p_new => true, p_treatment => true)->>'visit_id')::uuid id;
+select test.visit('10000000-0000-4000-a000-000000000011', 15000,
+  p_vouchers => array(select id from public.vouchers where patient_id = '10000000-0000-4000-a000-000000000011'),
+  p_treatment => true);
+select test.ok((test.refund((select id from v))->>'thank_you_voucher') = 'absorbed',
+  'referrer already used the thank-you: clinic absorbs it');
+select test.ok((select count(*) = 1 from public.audit_log where action = 'voucher_absorbed'), 'absorbed voucher logged');
+rollback;
+
+begin;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000002"}';
+do $$ begin
+  perform public.remove_stamps('10000000-0000-4000-a000-000000000011', null, null, 1, 'x');
+  raise exception 'FAIL: browser removed stamps';
+exception when insufficient_privilege then raise notice 'pass: browsers cannot remove stamps, refund or transfer'; end $$;
+rollback;
+
 \echo 'ALL DATABASE TESTS PASSED'

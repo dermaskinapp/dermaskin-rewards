@@ -36,9 +36,14 @@ async function StaffNav() {
         Change site
       </Link>
       {staff.role === "manager" ? (
-        <Link href="/staff/settings" className="flex min-h-11 items-center underline">
-          Settings
-        </Link>
+        <>
+          <Link href="/staff/audit" className="flex min-h-11 items-center underline">
+            Audit log
+          </Link>
+          <Link href="/staff/settings" className="flex min-h-11 items-center underline">
+            Settings
+          </Link>
+        </>
       ) : null}
       <form action={signOut}>
         <button type="submit" className="min-h-11 underline">

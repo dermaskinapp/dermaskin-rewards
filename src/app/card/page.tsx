@@ -6,6 +6,8 @@ import { signOut } from "@/app/actions/auth";
 import { Butterfly } from "@/components/Butterfly";
 import { getCurrentPatient } from "@/lib/auth/patient";
 import { cardProgress, STAMPS_PER_CARD } from "@/lib/card";
+import { formatPence } from "@/lib/money";
+import { getReadyToUse } from "@/lib/patient-data";
 
 export const metadata: Metadata = { title: "My card | Dermaskin Rewards" };
 
@@ -25,6 +27,7 @@ async function Card() {
   const patient = await getCurrentPatient();
   if (!patient) redirect("/sign-in");
   const { onCard, toGo } = cardProgress(patient.stampsTotal);
+  const ready = await getReadyToUse(patient.id);
 
   return (
     <>
@@ -58,6 +61,29 @@ async function Card() {
         Show my QR code
       </Link>
 
+      <section className="mt-6" aria-labelledby="ready-heading">
+        <h2 id="ready-heading" className="text-lg font-bold">
+          Ready to use
+        </h2>
+        {ready.length === 0 ? (
+          <p className="mt-1 text-base">Nothing yet. Your £50 reward appears here when your card is full.</p>
+        ) : (
+          <ul className="mt-2 space-y-2">
+            {ready.map((item) => (
+              <li key={item.id} className="flex items-center gap-3 rounded-xl bg-white p-4 shadow-sm">
+                <span className="text-2xl font-extrabold">{formatPence(item.valuePence)}</span>
+                <span className="flex-1">
+                  <span className="block font-bold">{item.title}</span>
+                  <span className="block text-sm">Use by {ukDate.format(new Date(item.useBy))}</span>
+                  <span className="block text-sm">{item.note}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {ready.length ? <p className="mt-2 text-sm">Show your QR code at reception and we&apos;ll take it off your bill.</p> : null}
+      </section>
+
       <dl className="mt-6 space-y-2 text-base">
         <div className="flex justify-between">
           <dt>Member code</dt>
@@ -70,7 +96,7 @@ async function Card() {
       </dl>
 
       <p className="mt-6 rounded-xl bg-tint p-4 text-sm">
-        Coming soon: your rewards and offers list, and invite-a-friend.
+        Coming soon: offers and invite-a-friend.
       </p>
 
       <form action={signOut} className="mt-8">

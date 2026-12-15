@@ -12,7 +12,8 @@
     "db:bundle": "scripts/db/bundle.sh",
     "typecheck": "tsc --noEmit",
     "test:e2e": "node scripts/e2e/auth-flow.cjs /tmp",
-    "test:e2e:reception": "node scripts/e2e/reception-flow.cjs"
+    "test:e2e:reception": "node scripts/e2e/reception-flow.cjs",
+    "test:e2e:corrections": "node scripts/e2e/corrections-flow.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

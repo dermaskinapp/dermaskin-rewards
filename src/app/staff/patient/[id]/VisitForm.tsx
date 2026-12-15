@@ -64,6 +64,12 @@ function VisitFormRound({
         <p className="text-sm">
           {patient.mobile} · {patient.memberCode}
         </p>
+        <Link
+          href={`/staff/patient/${patient.id}/history`}
+          className="mt-1 inline-flex min-h-11 items-center font-semibold underline"
+        >
+          History, refunds and corrections
+        </Link>
         <dl className="mt-3 grid grid-cols-2 gap-2 text-base sm:grid-cols-3">
           <div>
             <dt className="text-sm">Card</dt>
