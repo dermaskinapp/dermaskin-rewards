@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
 import { Butterfly } from "@/components/Butterfly";
+import { InstallHint } from "@/components/InstallHint";
+import { PatientHeader } from "@/components/PatientHeader";
 import { PatientTabs } from "@/components/PatientTabs";
 import { getCurrentPatient } from "@/lib/auth/patient";
 import { cardProgress, STAMPS_PER_CARD } from "@/lib/card";
@@ -17,7 +19,8 @@ export const metadata: Metadata = { title: "My card | Dermaskin Rewards" };
 
 export default function CardPage() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-8 pb-24">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-6 pb-24">
+      <PatientHeader />
       <Suspense fallback={<p className="text-center">Loading your card…</p>}>
         <Card />
       </Suspense>
@@ -116,6 +119,8 @@ async function Card() {
         <span>Give £20, get £20: invite a friend</span>
         <span aria-hidden>→</span>
       </Link>
+
+      <InstallHint />
 
       <OptInToggle optIn={patient.marketingOptIn} />
 

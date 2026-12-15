@@ -1,7 +1,17 @@
-import { Butterfly } from "@/components/Butterfly";
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { SystemStatus } from "@/components/SystemStatus";
+import { Butterfly } from "@/components/Butterfly";
 import { PrimaryLink, SecondaryLink } from "@/components/ui";
+import { getCurrentPatient } from "@/lib/auth/patient";
+import { getCurrentStaff } from "@/lib/auth/staff";
+
+// Already signed in (e.g. opening the installed app): go straight in.
+async function SendSignedInPeopleIn() {
+  if (await getCurrentStaff()) redirect("/staff");
+  if (await getCurrentPatient()) redirect("/card");
+  return null;
+}
 
 export default function Home() {
   return (
@@ -23,11 +33,18 @@ export default function Home() {
         </div>
       </div>
 
-      <p className="mt-8 text-sm" role="status">
-        <Suspense fallback="System check: checking…">
-          <SystemStatus />
-        </Suspense>
+      <p className="mt-8 text-base">
+        <Link href="/contact" className="inline-flex min-h-11 items-center font-semibold underline">
+          Contact us
+        </Link>
+        {" · "}
+        <Link href="/emergency" className="inline-flex min-h-11 items-center font-semibold text-emergency underline">
+          Emergency
+        </Link>
       </p>
+      <Suspense fallback={null}>
+        <SendSignedInPeopleIn />
+      </Suspense>
     </main>
   );
 }

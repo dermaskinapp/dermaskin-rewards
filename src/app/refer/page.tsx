@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PatientHeader } from "@/components/PatientHeader";
 import { PatientTabs } from "@/components/PatientTabs";
 import { getCurrentPatient } from "@/lib/auth/patient";
 import { formatPence } from "@/lib/money";
@@ -15,7 +16,8 @@ const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", y
 
 export default function ReferPage() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-8 pb-24">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-6 pb-24">
+      <PatientHeader />
       <h1 className="text-2xl font-extrabold">Give £20, get £20</h1>
       <p className="mt-1 text-base">
         Invite friends to Dermaskin. They get £20 off their first treatment, and you get £20 when they use it.

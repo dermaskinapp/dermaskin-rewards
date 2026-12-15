@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PatientHeader } from "@/components/PatientHeader";
 import { PatientTabs } from "@/components/PatientTabs";
 import { getCurrentPatient } from "@/lib/auth/patient";
 import { formatPence } from "@/lib/money";
@@ -24,7 +25,8 @@ const pastLabel: Record<OfferState, string> = {
 
 export default function OffersPage() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-8 pb-24">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-6 pb-24">
+      <PatientHeader />
       <h1 className="text-2xl font-extrabold">Your offers</h1>
       <Suspense fallback={<p className="mt-4">Loading your offers…</p>}>
         <Offers />
