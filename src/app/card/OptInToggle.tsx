@@ -5,7 +5,10 @@ import { setMarketingOptIn, type OptInState } from "@/app/actions/patient";
 import { Notice } from "@/components/ui";
 
 export function OptInToggle({ optIn }: { optIn: boolean }) {
-  const [state, action, pending] = useActionState<OptInState, FormData>(setMarketingOptIn, {});
+  const [state, action, pending] = useActionState<OptInState, FormData>(
+    setMarketingOptIn,
+    {},
+  );
   const on = state.optIn ?? optIn;
   return (
     <form action={action} className="mt-6 rounded-2xl bg-white p-4 shadow-sm">
@@ -21,7 +24,11 @@ export function OptInToggle({ optIn }: { optIn: boolean }) {
           Privacy policy
         </a>
       </p>
-      {state.error ? <div className="mt-2"><Notice tone="error">{state.error}</Notice></div> : null}
+      {state.error ? (
+        <div className="mt-2">
+          <Notice tone="error">{state.error}</Notice>
+        </div>
+      ) : null}
       <button
         type="submit"
         disabled={pending}

@@ -6,7 +6,10 @@ import { startSignIn, type FormState } from "@/app/actions/auth";
 import { Field, Notice, PrimaryButton } from "@/components/ui";
 
 export function SignInForm() {
-  const [state, action, pending] = useActionState<FormState, FormData>(startSignIn, {});
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    startSignIn,
+    {},
+  );
   return (
     <form action={action} noValidate>
       {state.message ? <Notice tone="error">{state.message}</Notice> : null}

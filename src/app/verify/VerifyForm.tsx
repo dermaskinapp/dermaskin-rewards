@@ -6,14 +6,21 @@ import { resendCode, verifyCode, type FormState } from "@/app/actions/auth";
 import { Field, Notice, PrimaryButton } from "@/components/ui";
 
 export function VerifyForm({ email }: { email: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(verifyCode, {});
-  const [resendState, resend, resending] = useActionState<FormState>(resendCode, {});
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    verifyCode,
+    {},
+  );
+  const [resendState, resend, resending] = useActionState<FormState>(
+    resendCode,
+    {},
+  );
 
   return (
     <>
       <p className="mb-6 text-center text-base">
-        We&apos;ve emailed a code to <strong className="break-all">{email}</strong>. It may take a minute, and
-        check your junk folder.
+        We&apos;ve emailed a code to{" "}
+        <strong className="break-all">{email}</strong>. It may take a minute,
+        and check your junk folder.
       </p>
       <form action={action} noValidate>
         {state.message ? <Notice tone="error">{state.message}</Notice> : null}
@@ -35,7 +42,11 @@ export function VerifyForm({ email }: { email: string }) {
       </form>
       <form action={resend} className="mt-4">
         {resendState.message ? <Notice>{resendState.message}</Notice> : null}
-        <button type="submit" disabled={resending} className="min-h-12 w-full text-base font-semibold underline">
+        <button
+          type="submit"
+          disabled={resending}
+          className="min-h-12 w-full text-base font-semibold underline"
+        >
           {resending ? "Sending…" : "Send a new code"}
         </button>
       </form>

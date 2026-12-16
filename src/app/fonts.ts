@@ -9,4 +9,7 @@ export const headingFont = Nunito({
   variable: "--font-heading-face",
 });
 
-export const bodyFont = Inter({ subsets: ["latin"], variable: "--font-body-face" });
+export const bodyFont = Inter({
+  subsets: ["latin"],
+  variable: "--font-body-face",
+});

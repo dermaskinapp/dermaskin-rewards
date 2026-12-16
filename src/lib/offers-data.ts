@@ -12,7 +12,13 @@ export type OfferTemplate = {
   useDays: number;
 };
 
-export type Candidate = { id: string; fullName: string; mobile: string; dateOfBirth: string; lastVisitAt: string | null };
+export type Candidate = {
+  id: string;
+  fullName: string;
+  mobile: string;
+  dateOfBirth: string;
+  lastVisitAt: string | null;
+};
 
 export async function getOfferTemplates(): Promise<OfferTemplate[]> {
   const { data } = await createAdminClient()
@@ -30,10 +36,18 @@ export async function getOfferTemplates(): Promise<OfferTemplate[]> {
 
 /** Who would get this offer now (opted in, qualifying), plus how many opted out. */
 export async function getOfferCandidates(key: OfferTemplateKey) {
-  const { data, error } = await createAdminClient().rpc("offer_candidates", { p_key: key });
+  const { data, error } = await createAdminClient().rpc("offer_candidates", {
+    p_key: key,
+  });
   if (error) console.error("[offers:candidates]", error);
   const r = (data ?? { patients: [], opted_out_count: 0 }) as {
-    patients: { id: string; full_name: string; mobile: string; date_of_birth: string; last_visit_at: string | null }[];
+    patients: {
+      id: string;
+      full_name: string;
+      mobile: string;
+      date_of_birth: string;
+      last_visit_at: string | null;
+    }[];
     opted_out_count: number;
   };
   return {
@@ -50,12 +64,20 @@ export async function getOfferCandidates(key: OfferTemplateKey) {
   };
 }
 
-export type BatchRow = { id: string; name: string; approvedAt: string; approvedBy: string; count: number };
+export type BatchRow = {
+  id: string;
+  name: string;
+  approvedAt: string;
+  approvedBy: string;
+  count: number;
+};
 
 export async function getRecentBatches(): Promise<BatchRow[]> {
   const { data } = await createAdminClient()
     .from("offer_batches")
-    .select("id, name, approved_at, recipient_count, staff:staff!offer_batches_approved_by_fkey(display_name)")
+    .select(
+      "id, name, approved_at, recipient_count, staff:staff!offer_batches_approved_by_fkey(display_name)",
+    )
     .gt("recipient_count", 0)
     .order("approved_at", { ascending: false })
     .limit(10);
@@ -63,7 +85,8 @@ export async function getRecentBatches(): Promise<BatchRow[]> {
     id: b.id as string,
     name: b.name as string,
     approvedAt: b.approved_at as string,
-    approvedBy: (b.staff as { display_name?: string } | null)?.display_name ?? "Staff",
+    approvedBy:
+      (b.staff as { display_name?: string } | null)?.display_name ?? "Staff",
     count: b.recipient_count as number,
   }));
 }
@@ -73,7 +96,9 @@ export async function getMyOffers(patientId: string): Promise<PatientOffer[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("patient_offers")
-    .select("id, name, patient_message, value_pence, sent_at, activate_by, activated_at, use_by, used_at, withdrawn_at")
+    .select(
+      "id, name, patient_message, value_pence, sent_at, activate_by, activated_at, use_by, used_at, withdrawn_at, no_stamps",
+    )
     .eq("patient_id", patientId)
     .order("sent_at", { ascending: false })
     .limit(100);
@@ -88,5 +113,6 @@ export async function getMyOffers(patientId: string): Promise<PatientOffer[]> {
     useBy: o.use_by,
     usedAt: o.used_at,
     withdrawnAt: o.withdrawn_at,
+    noStamps: o.no_stamps,
   }));
 }

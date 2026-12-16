@@ -28,8 +28,12 @@ async function refreshSession(request: NextRequest, url: string, key: string) {
       setAll: (toSet, headers) => {
         toSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
-        toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
-        Object.entries(headers ?? {}).forEach(([k, v]) => response.headers.set(k, v));
+        toSet.forEach(({ name, value, options }) =>
+          response.cookies.set(name, value, options),
+        );
+        Object.entries(headers ?? {}).forEach(([k, v]) =>
+          response.headers.set(k, v),
+        );
       },
     },
   });
@@ -38,5 +42,7 @@ async function refreshSession(request: NextRequest, url: string, key: string) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|icons/|brand/|icon.png|manifest.webmanifest|api/health).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|icons/|brand/|icon.png|manifest.webmanifest|api/health).*)",
+  ],
 };

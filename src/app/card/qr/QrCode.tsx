@@ -38,8 +38,13 @@ export function QrCode() {
   // Brighter screens scan better; keep the phone awake while showing the code.
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null;
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<typeof lock> } };
-    nav.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
+    const nav = navigator as Navigator & {
+      wakeLock?: { request: (t: "screen") => Promise<typeof lock> };
+    };
+    nav.wakeLock
+      ?.request("screen")
+      .then((l) => (lock = l))
+      .catch(() => {});
     return () => {
       lock?.release().catch(() => {});
     };
@@ -64,8 +69,12 @@ export function QrCode() {
       {qr ? (
         <>
           <p className="mt-6 text-sm">Member code</p>
-          <p className="font-mono text-2xl font-bold tracking-[0.2em]">{qr.memberCode}</p>
-          <p className="mt-2 text-sm text-sage-dark">The code changes every minute.</p>
+          <p className="font-mono text-2xl font-bold tracking-[0.2em]">
+            {qr.memberCode}
+          </p>
+          <p className="mt-2 text-sm text-sage-dark">
+            The code changes every minute.
+          </p>
         </>
       ) : null}
       <Link

@@ -4,7 +4,8 @@
 
 export const EMERGENCY = {
   title: "Emergency",
-  intro: "If you have a problem after a treatment at Dermaskin, call our emergency line.",
+  intro:
+    "If you have a problem after a treatment at Dermaskin, call our emergency line.",
   callLabel: "Call the emergency line",
   /** Always shown. */
   always: "For any serious complication, call 999 or go to A&E.",
@@ -18,7 +19,11 @@ export const NIGHT = { startHour: 23, endHour: 7 };
 /** Hour of the day (0-23) in the UK, allowing for BST. */
 export function ukHour(at: Date = new Date()): number {
   return Number(
-    new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/London" }).format(at),
+    new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      hourCycle: "h23",
+      timeZone: "Europe/London",
+    }).format(at),
   );
 }
 

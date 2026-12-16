@@ -23,7 +23,17 @@ export default function ContactPage() {
   );
 }
 
-function Row({ href, label, detail, external }: { href: string; label: string; detail: string; external?: boolean }) {
+function Row({
+  href,
+  label,
+  detail,
+  external,
+}: {
+  href: string;
+  label: string;
+  detail: string;
+  external?: boolean;
+}) {
   return (
     <a
       href={href}
@@ -41,7 +51,15 @@ function Row({ href, label, detail, external }: { href: string; label: string; d
   );
 }
 
-function SocialLink({ href, label, children }: { href: string; label: string; children: ReactNode }) {
+function SocialLink({
+  href,
+  label,
+  children,
+}: {
+  href: string;
+  label: string;
+  children: ReactNode;
+}) {
   return (
     <a
       href={href}
@@ -77,12 +95,21 @@ async function Contact() {
           <ul className="space-y-3">
             {g.whatsapp ? (
               <li>
-                <Row href={whatsappChatUrl(g.whatsapp)} label="WhatsApp" detail={g.whatsapp} external />
+                <Row
+                  href={whatsappChatUrl(g.whatsapp)}
+                  label="WhatsApp"
+                  detail={g.whatsapp}
+                  external
+                />
               </li>
             ) : null}
             {g.email ? (
               <li>
-                <Row href={`mailto:${g.email}`} label="Email" detail={g.email} />
+                <Row
+                  href={`mailto:${g.email}`}
+                  label="Email"
+                  detail={g.email}
+                />
               </li>
             ) : null}
             {g.phone ? (
@@ -97,7 +124,9 @@ async function Contact() {
               >
                 <span>
                   <span className="block text-lg font-bold">Emergency</span>
-                  <span className="block text-base">Problem after a treatment?</span>
+                  <span className="block text-base">
+                    Problem after a treatment?
+                  </span>
                 </span>
                 <span aria-hidden className="text-2xl">
                   ›
@@ -108,22 +137,47 @@ async function Contact() {
           {g.instagramUrl || g.facebookUrl ? (
             <div className="mt-5 flex items-center gap-3">
               {g.instagramUrl ? (
-                <SocialLink href={g.instagramUrl} label={`Instagram ${g.instagramHandle ?? ""}`.trim()}>
-                  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <SocialLink
+                  href={g.instagramUrl}
+                  label={`Instagram ${g.instagramHandle ?? ""}`.trim()}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="24"
+                    height="24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden
+                  >
                     <rect x="3" y="3" width="18" height="18" rx="5" />
                     <circle cx="12" cy="12" r="4" />
-                    <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+                    <circle
+                      cx="17.5"
+                      cy="6.5"
+                      r="1"
+                      fill="currentColor"
+                      stroke="none"
+                    />
                   </svg>
                 </SocialLink>
               ) : null}
               {g.facebookUrl ? (
                 <SocialLink href={g.facebookUrl} label="Facebook">
-                  <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden>
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="24"
+                    height="24"
+                    fill="currentColor"
+                    aria-hidden
+                  >
                     <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8v3h2.6V21h2.9z" />
                   </svg>
                 </SocialLink>
               ) : null}
-              {g.instagramHandle ? <span className="text-sm">{g.instagramHandle}</span> : null}
+              {g.instagramHandle ? (
+                <span className="text-sm">{g.instagramHandle}</span>
+              ) : null}
             </div>
           ) : null}
         </section>

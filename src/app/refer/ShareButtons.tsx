@@ -3,7 +3,13 @@
 import { useState } from "react";
 import { whatsappUrl } from "@/lib/referral-text";
 
-export function ShareButtons({ link, message }: { link: string; message: string }) {
+export function ShareButtons({
+  link,
+  message,
+}: {
+  link: string;
+  message: string;
+}) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {

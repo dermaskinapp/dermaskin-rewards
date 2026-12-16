@@ -59,6 +59,12 @@ async function Lists() {
         >
           Offer settings (names, amounts, days)
         </Link>
+        <Link
+          href="/staff/offers/personal"
+          className="ml-6 inline-flex min-h-11 items-center font-semibold underline"
+        >
+          Personal offer for one patient
+        </Link>
       </p>
       <div className="mt-4 space-y-5">
         {OFFER_LISTS.map((l, i) => {

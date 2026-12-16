@@ -26,9 +26,18 @@ export type FriendStatus = "waiting" | "earned" | "refunded" | "expired";
  * Where a referral stands, from the friend's welcome coupon and the
  * referrer's thank-you voucher (if one was issued).
  */
-export function friendStatus(welcome: VoucherFacts, thankYou: VoucherFacts, now = new Date()): FriendStatus {
+export function friendStatus(
+  welcome: VoucherFacts,
+  thankYou: VoucherFacts,
+  now = new Date(),
+): FriendStatus {
   if (thankYou) return thankYou.withdrawnAt ? "refunded" : "earned";
-  if (welcome && !welcome.usedAt && (welcome.withdrawnAt || new Date(welcome.expiresAt) <= now)) return "expired";
+  if (
+    welcome &&
+    !welcome.usedAt &&
+    (welcome.withdrawnAt || new Date(welcome.expiresAt) <= now)
+  )
+    return "expired";
   return "waiting";
 }
 

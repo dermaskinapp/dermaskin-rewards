@@ -8,7 +8,10 @@ import { publicSupabaseConfig } from "@/lib/env";
 export function createAdminClient() {
   const url = publicSupabaseConfig()?.url;
   const secret = process.env.SUPABASE_SECRET_KEY?.trim();
-  if (!url || !secret) throw new Error("SUPABASE_SECRET_KEY (or NEXT_PUBLIC_SUPABASE_URL) is not set in the environment");
+  if (!url || !secret)
+    throw new Error(
+      "SUPABASE_SECRET_KEY (or NEXT_PUBLIC_SUPABASE_URL) is not set in the environment",
+    );
   return createClient(url, secret, {
     auth: { persistSession: false, autoRefreshToken: false },
   });

@@ -10,7 +10,10 @@ import { createClient } from "@/lib/supabase/server";
 export type OptInState = { error?: string; optIn?: boolean };
 
 /** The patient turns offers on or off. Each change is recorded with a time. */
-export async function setMarketingOptIn(_prev: OptInState, formData: FormData): Promise<OptInState> {
+export async function setMarketingOptIn(
+  _prev: OptInState,
+  formData: FormData,
+): Promise<OptInState> {
   try {
     const patient = await getCurrentPatient();
     if (!patient) return { error: "Please sign in again." };
@@ -37,22 +40,35 @@ export async function setMarketingOptIn(_prev: OptInState, formData: FormData): 
 export type DeleteState = { error?: string };
 
 /** The patient deletes their own account (they type DELETE to confirm). */
-export async function deleteMyAccount(_prev: DeleteState, formData: FormData): Promise<DeleteState> {
+export async function deleteMyAccount(
+  _prev: DeleteState,
+  formData: FormData,
+): Promise<DeleteState> {
   try {
     const patient = await getCurrentPatient();
     if (!patient) return { error: "Please sign in again." };
-    if (String(formData.get("confirm") ?? "").trim().toUpperCase() !== "DELETE") {
+    if (
+      String(formData.get("confirm") ?? "")
+        .trim()
+        .toUpperCase() !== "DELETE"
+    ) {
       return { error: "Type DELETE to confirm." };
     }
     if (!(await deletePatientAccount(patient.id, "patient"))) {
-      return { error: "Sorry, your account could not be deleted. Please try again or contact us." };
+      return {
+        error:
+          "Sorry, your account could not be deleted. Please try again or contact us.",
+      };
     }
     const supabase = await createClient();
     await supabase.auth.signOut();
   } catch (error) {
     unstable_rethrow(error);
     console.error("[patient:delete] unexpected", error);
-    return { error: "Sorry, your account could not be deleted. Please try again or contact us." };
+    return {
+      error:
+        "Sorry, your account could not be deleted. Please try again or contact us.",
+    };
   }
   redirect("/?deleted=1");
 }

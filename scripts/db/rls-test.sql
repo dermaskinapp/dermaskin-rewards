@@ -816,4 +816,48 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'pass: browsers cannot delete accounts or manage staff directly'; end $$;
 rollback;
 
+-- =============================================================================
+-- Personal offers (manager sends a one-off £ offer to one patient)
+-- =============================================================================
+begin;
+set local role service_role;
+create temp table site as select id from public.sites where slug = 'manchester';
+select test.ok(test.raises($q$select public.send_custom_offer('00000000-0000-4000-a000-000000000002', (select id from site),
+  '10000000-0000-4000-a000-000000000012', 'Friends and family', 'A thank-you from us', 3000, 30, 90)$q$, 'manager_only'),
+  'personal offer: receptionist cannot send one');
+select test.ok(test.raises($q$select public.send_custom_offer('00000000-0000-4000-a000-000000000001', (select id from site),
+  '10000000-0000-4000-a000-000000000012', 'Botox top-up', 'A thank-you from us', 3000, 30, 90)$q$, 'wording_not_allowed'),
+  'personal offer: Botox wording refused');
+select test.ok(test.raises($q$select public.send_custom_offer('00000000-0000-4000-a000-000000000001', (select id from site),
+  '10000000-0000-4000-a000-000000000012', 'Friends and family', 'A thank-you from us', 60000, 30, 90)$q$, 'invalid_value'),
+  'personal offer: amount over £500 refused');
+select test.ok(test.raises($q$select public.send_custom_offer('00000000-0000-4000-a000-000000000001', (select id from site),
+  '10000000-0000-4000-a000-000000000099', 'Friends and family', 'A thank-you from us', 3000, 30, 90)$q$, 'patient_not_found'),
+  'personal offer: unknown patient refused');
+select test.ok((select count(*) = 0 from public.patient_offers where template_key = 'custom'), 'refused attempts sent nothing');
+
+create temp table co as
+  select (public.send_custom_offer('00000000-0000-4000-a000-000000000001', (select id from site),
+    '10000000-0000-4000-a000-000000000012', '  Friends and family ', 'A thank-you from all of us', 3000, 30, 90)->>'offer_id')::uuid as id;
+select test.ok((select name = 'Friends and family' and value_pence = 3000 and no_stamps and use_days = 90
+                       and activate_by::date = (now() + interval '30 days')::date and activated_at is null
+                  from public.patient_offers where id = (select id from co)),
+  'personal offer: manager sends £30 to one patient (even with general offers switched off)');
+select test.ok((select count(*) = 1 from public.audit_log where action = 'custom_offer_sent'
+                  and patient_id = '10000000-0000-4000-a000-000000000012' and (details->>'value_pence')::int = 3000),
+  'personal offer: logged with who, which patient and the amount');
+select test.ok((select count(*) = 0 from public.patient_offers where template_key = 'custom'
+                  and patient_id <> '10000000-0000-4000-a000-000000000012'),
+  'personal offer: nobody else gets it');
+select public.activate_offer('10000000-0000-4000-a000-000000000012', (select id from co));
+select test.ok((select (r->>'paid_pence')::int = 37000 and (r->>'stamps_given')::int = 0
+                  from test.visit('10000000-0000-4000-a000-000000000012', 40000,
+                    p_offers => array[(select id from co)]) r),
+  'personal offer used: £400 − £30 = £370 paid, and no stamps for that visit');
+select test.ok((select used_at is not null from public.patient_offers where id = (select id from co)),
+  'personal offer is marked used');
+select test.ok((select (r->>'stamps_given')::int = 2 from test.visit('10000000-0000-4000-a000-000000000012', 16000) r),
+  'the next visit without the offer earns stamps as normal');
+rollback;
+
 \echo 'ALL DATABASE TESTS PASSED'

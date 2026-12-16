@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import { formatPence, nextDay, ukDate, ukDayStart } from "./money";
 
 describe("formatPence", () => {
-  it("shows whole pounds without pence", () => expect(formatPence(5000)).toBe("£50"));
-  it("shows pence when present", () => expect(formatPence(12550)).toBe("£125.50"));
+  it("shows whole pounds without pence", () =>
+    expect(formatPence(5000)).toBe("£50"));
+  it("shows pence when present", () =>
+    expect(formatPence(12550)).toBe("£125.50"));
   it("handles thousands", () => expect(formatPence(123400)).toBe("£1,234"));
-  it("rejects fractional pence", () => expect(() => formatPence(10.5)).toThrow());
+  it("rejects fractional pence", () =>
+    expect(() => formatPence(10.5)).toThrow());
 });
 
 describe("ukDate (used for the 6-stamps-per-day cap)", () => {

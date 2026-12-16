@@ -12,11 +12,13 @@ const errors: Record<string, string> = {
   invalid_name: "Please enter a name (2 to 40 characters).",
   invalid_email: "Please enter a valid email address.",
   email_taken: "That email already has a staff login.",
-  email_is_patient: "That email belongs to a patient account. Staff need their own work email.",
+  email_is_patient:
+    "That email belongs to a patient account. Staff need their own work email.",
   staff_not_found: "That login no longer exists.",
   last_manager: "There must always be at least one active manager.",
   not_yourself: "You can't remove or demote your own login.",
-  invalid_slug: "The short name can only use lower-case letters, numbers and dashes (e.g. cardiff).",
+  invalid_slug:
+    "The short name can only use lower-case letters, numbers and dashes (e.g. cardiff).",
   slug_taken: "Another site already uses that short name.",
   invalid_url: "Instagram and Facebook links must start with https://",
   site_not_found: "That site no longer exists.",
@@ -24,13 +26,19 @@ const errors: Record<string, string> = {
 };
 
 function code(error: unknown) {
-  return error && typeof error === "object" && "message" in error ? String((error as { message: unknown }).message) : "";
+  return error && typeof error === "object" && "message" in error
+    ? String((error as { message: unknown }).message)
+    : "";
 }
 
 const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
-const optionalId = (f: FormData, k: string) => (/^[0-9a-f-]{36}$/i.test(text(f, k)) ? text(f, k) : null);
+const optionalId = (f: FormData, k: string) =>
+  /^[0-9a-f-]{36}$/i.test(text(f, k)) ? text(f, k) : null;
 
-async function run(label: string, fn: (managerId: string) => Promise<TeamState>): Promise<TeamState> {
+async function run(
+  label: string,
+  fn: (managerId: string) => Promise<TeamState>,
+): Promise<TeamState> {
   try {
     const manager = await requireManager();
     const result = await fn(manager.id);
@@ -43,7 +51,10 @@ async function run(label: string, fn: (managerId: string) => Promise<TeamState>)
   }
 }
 
-export async function saveStaff(_prev: TeamState, formData: FormData): Promise<TeamState> {
+export async function saveStaff(
+  _prev: TeamState,
+  formData: FormData,
+): Promise<TeamState> {
   return run("staff", async (managerId) => {
     const id = optionalId(formData, "id");
     const { error } = await createAdminClient().rpc("save_staff", {
@@ -59,18 +70,30 @@ export async function saveStaff(_prev: TeamState, formData: FormData): Promise<T
       if (!known) console.error("[team:staff]", error);
       return { error: known ?? "Could not save. Please try again." };
     }
-    return { saved: id ? "Saved." : "Login added. They sign in with their email and a code." };
+    return {
+      saved: id
+        ? "Saved."
+        : "Login added. They sign in with their email and a code.",
+    };
   });
 }
 
-export async function saveSite(_prev: TeamState, formData: FormData): Promise<TeamState> {
+export async function saveSite(
+  _prev: TeamState,
+  formData: FormData,
+): Promise<TeamState> {
   return run("site", async (managerId) => {
     const id = optionalId(formData, "id");
     const { error } = await createAdminClient().rpc("save_site", {
       p_manager_id: managerId,
       p_site_id: id,
       p_name: text(formData, "name"),
-      p_slug: text(formData, "slug") || text(formData, "name").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+      p_slug:
+        text(formData, "slug") ||
+        text(formData, "name")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, ""),
       p_whatsapp: text(formData, "whatsapp"),
       p_phone: text(formData, "phone"),
       p_email: text(formData, "email"),

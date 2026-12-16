@@ -18,16 +18,21 @@ const check = (cond, label) => {
   console.log((cond ? "pass: " : "FAIL: ") + label);
   if (!cond) fails++;
 };
-const sql = (q) => execFileSync("psql", ["-X", "-q", "-t", "-A", DB, "-c", q]).toString().trim();
+const sql = (q) =>
+  execFileSync("psql", ["-X", "-q", "-t", "-A", DB, "-c", q]).toString().trim();
 
 async function latestCode(email, after) {
   for (let i = 0; i < 40; i++) {
     const r = await (await fetch(`${MAIL}/api/v1/messages?limit=50`)).json();
     const msg = (r.messages || []).find(
-      (m) => new Date(m.Created) > after && m.To.some((t) => t.Address.toLowerCase() === email),
+      (m) =>
+        new Date(m.Created) > after &&
+        m.To.some((t) => t.Address.toLowerCase() === email),
     );
     if (msg) {
-      const full = await (await fetch(`${MAIL}/api/v1/message/${msg.ID}`)).json();
+      const full = await (
+        await fetch(`${MAIL}/api/v1/message/${msg.ID}`)
+      ).json();
       const m = /\b(\d{6,10})\b/.exec(full.Text || full.HTML);
       if (m) return m[1];
     }
@@ -56,11 +61,17 @@ async function chooseSite(page, name) {
 
 (async () => {
   const browser = await chromium.launch();
-  const watch = (p) => p.on("pageerror", (e) => { console.log("PAGE ERROR", e.message); fails++; });
+  const watch = (p) =>
+    p.on("pageerror", (e) => {
+      console.log("PAGE ERROR", e.message);
+      fails++;
+    });
 
   // 1. A patient joins and opens their QR code ---------------------------------
   const patientEmail = `qr.${Date.now()}@example.com`;
-  const patient = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+  const patient = await (
+    await browser.newContext({ ...devices["Pixel 7"] })
+  ).newPage();
   watch(patient);
   await patient.goto(`${BASE}/join`, { waitUntil: "networkidle" });
   await patient.getByLabel("Full name").fill("Quinn Scanner");
@@ -78,20 +89,40 @@ async function chooseSite(page, name) {
   const qrBox = patient.getByRole("img", { name: "Your membership QR code" });
   await qrBox.locator("svg").waitFor();
   const memberCode = (await patient.locator("p.font-mono").innerText()).trim();
-  check(/^[A-Z0-9]{8}$/.test(memberCode), "patient QR screen shows the member code");
+  check(
+    /^[A-Z0-9]{8}$/.test(memberCode),
+    "patient QR screen shows the member code",
+  );
   const png = path.join(OUT, "qr-shot.png");
   const y4m = path.join(OUT, "qr-camera.y4m");
   await qrBox.screenshot({ path: png });
   await patient.screenshot({ path: path.join(OUT, "patient-qr.png") });
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-loop", "1", "-i", png, "-t", "3", "-pix_fmt", "yuv420p",
-    "-vf", "scale=360:360,pad=640:480:(ow-iw)/2:(oh-ih)/2:white", y4m]);
+  execFileSync("ffmpeg", [
+    "-y",
+    "-loglevel",
+    "error",
+    "-loop",
+    "1",
+    "-i",
+    png,
+    "-t",
+    "3",
+    "-pix_fmt",
+    "yuv420p",
+    "-vf",
+    "scale=360:360,pad=640:480:(ow-iw)/2:(oh-ih)/2:white",
+    y4m,
+  ]);
 
   // 2. Manager signs in and sets the manager code -------------------------------
   const manager = await (await browser.newContext()).newPage();
   watch(manager);
   await signIn(manager, "vik@dermaskin.co.uk");
   await chooseSite(manager, "Manchester");
-  check(await manager.getByText("Dr Vik · Manchester").isVisible(), "manager signed in, site shown in header");
+  check(
+    await manager.getByText("Dr Vik · Manchester").isVisible(),
+    "manager signed in, site shown in header",
+  );
   await manager.getByRole("link", { name: "Settings" }).click();
   await manager.getByLabel(/New code/).fill("123456");
   await manager.getByLabel("Type it again").fill("123456");
@@ -106,27 +137,52 @@ async function chooseSite(page, name) {
 
   // 3. Reception (shared login) scans the QR with the camera --------------------
   const camBrowser = await chromium.launch({
-    args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${y4m}`],
+    args: [
+      "--use-fake-ui-for-media-stream",
+      "--use-fake-device-for-media-stream",
+      `--use-file-for-fake-video-capture=${y4m}`,
+    ],
   });
-  const recCtx = await camBrowser.newContext({ ...devices["Pixel 7"], permissions: ["camera"] });
+  const recCtx = await camBrowser.newContext({
+    ...devices["Pixel 7"],
+    permissions: ["camera"],
+  });
   const rec = await recCtx.newPage();
   watch(rec);
   await signIn(rec, "manchester@dermaskin.co.uk");
   await chooseSite(rec, "Chester");
-  check(await rec.getByText("Receptionist · Chester").isVisible(), "shared reception login shows 'Receptionist'");
-  check((await rec.getByRole("link", { name: "Settings" }).count()) === 0, "receptionist has no Settings link");
+  check(
+    await rec.getByText("Receptionist · Chester").isVisible(),
+    "shared reception login shows 'Receptionist'",
+  );
+  check(
+    (await rec.getByRole("link", { name: "Settings" }).count()) === 0,
+    "receptionist has no Settings link",
+  );
   await rec.getByRole("button", { name: "Start scanning" }).click();
   await rec.waitForURL(/\/staff\/patient\//, { timeout: 20000 });
   await rec.getByRole("heading", { name: "Quinn Scanner" }).waitFor();
   check(true, "camera scan of the patient's QR opens their visit screen");
-  check(await rec.getByText("New patient").isVisible(), "first visit flagged as new patient");
+  check(
+    await rec.getByText("New patient").isVisible(),
+    "first visit flagged as new patient",
+  );
 
   // Example 5: £520 -> 6 stamps, needs manager code
   await rec.getByLabel(/total before discounts/).fill("520");
   await rec.getByText("patient pays").waitFor();
-  check((await rec.getByText(/→ 6 stamps/).count()) > 0, "£520 breakdown shows 6 stamps");
-  check(await rec.getByRole("button", { name: /Confirm/ }).isDisabled(), "cannot confirm 6 stamps without the manager code");
-  await rec.screenshot({ path: path.join(OUT, "visit-520.png"), fullPage: true });
+  check(
+    (await rec.getByText(/→ 6 stamps/).count()) > 0,
+    "£520 breakdown shows 6 stamps",
+  );
+  check(
+    await rec.getByRole("button", { name: /Confirm/ }).isDisabled(),
+    "cannot confirm 6 stamps without the manager code",
+  );
+  await rec.screenshot({
+    path: path.join(OUT, "visit-520.png"),
+    fullPage: true,
+  });
   await rec.getByLabel("Manager code").fill("111111");
   await rec.getByRole("button", { name: /Confirm/ }).click();
   await rec.getByText("That manager code is wrong.").waitFor();
@@ -134,9 +190,18 @@ async function chooseSite(page, name) {
   await rec.getByLabel("Manager code").fill("482913");
   await rec.getByRole("button", { name: /Confirm/ }).click();
   await rec.getByText("Visit saved").waitFor();
-  check(await rec.getByText("6 stamps added").isVisible(), "visit saved: 6 stamps added");
-  check(await rec.getByText("Manager code used (logged).").isVisible(), "manager code use shown");
-  await rec.screenshot({ path: path.join(OUT, "visit-done.png"), fullPage: true });
+  check(
+    await rec.getByText("6 stamps added").isVisible(),
+    "visit saved: 6 stamps added",
+  );
+  check(
+    await rec.getByText("Manager code used (logged).").isVisible(),
+    "manager code use shown",
+  );
+  await rec.screenshot({
+    path: path.join(OUT, "visit-done.png"),
+    fullPage: true,
+  });
 
   // Same patient again today: cap reached (search instead of scan)
   await rec.getByRole("link", { name: "Next patient" }).click();
@@ -161,37 +226,64 @@ async function chooseSite(page, name) {
   await rec.getByLabel(/total before discounts/).fill("200");
   await rec.getByLabel(/£50 loyalty reward/).check();
   await rec.getByText(/patient pays £150 → 1 stamp/).waitFor();
-  check(true, "example 3 on screen: £200 − £50 loyalty reward → patient pays £150 → 1 stamp");
+  check(
+    true,
+    "example 3 on screen: £200 − £50 loyalty reward → patient pays £150 → 1 stamp",
+  );
   await rec.getByRole("button", { name: /Confirm/ }).click();
   await rec.getByText("Visit saved").waitFor();
-  check(await rec.getByText(/Redeemed: £50 loyalty reward/).isVisible(), "done screen lists the redeemed reward");
+  check(
+    await rec.getByText(/Redeemed: £50 loyalty reward/).isVisible(),
+    "done screen lists the redeemed reward",
+  );
 
   await rec.goto(`${BASE}/staff`, { waitUntil: "networkidle" });
   await rec.getByPlaceholder("Name, mobile or member code").fill("Jo Friend");
   await rec.getByRole("button", { name: "Search" }).click();
   await rec.getByRole("link", { name: /Jo Friend/ }).click();
   await rec.getByRole("heading", { name: "Jo Friend" }).waitFor();
-  check(await rec.getByText("Referred by Alex Example").isVisible(), "referred friend flagged");
+  check(
+    await rec.getByText("Referred by Alex Example").isVisible(),
+    "referred friend flagged",
+  );
   await rec.getByLabel(/total before discounts/).fill("100");
-  check(await rec.getByLabel(/welcome coupon/).isDisabled(), "coupon unavailable under £120");
+  check(
+    await rec.getByLabel(/welcome coupon/).isDisabled(),
+    "coupon unavailable under £120",
+  );
   await rec.getByLabel(/total before discounts/).fill("150");
   await rec.getByLabel(/welcome coupon/).check();
-  check(await rec.getByRole("button", { name: /Confirm/ }).isDisabled(), "coupon blocked until both ticks");
+  check(
+    await rec.getByRole("button", { name: /Confirm/ }).isDisabled(),
+    "coupon blocked until both ticks",
+  );
   await rec.getByLabel(/Voucher used on a treatment/).check();
   await rec.getByLabel(/Confirmed new patient/).check();
   await rec.getByText(/patient pays £130 → 1 stamp/).waitFor();
   await rec.getByRole("button", { name: /Confirm/ }).click();
   await rec.getByText("Visit saved").waitFor();
-  check(await rec.getByText("£20 thank-you voucher sent to Alex.").isVisible(), "referrer's thank-you voucher issued");
+  check(
+    await rec.getByText("£20 thank-you voucher sent to Alex.").isVisible(),
+    "referrer's thank-you voucher issued",
+  );
 
   // 5. Patient sees the stamps; audit log records staff + site ------------------
   await patient.goto(`${BASE}/card`, { waitUntil: "networkidle" });
   await patient.getByText("4 more stamps to £50 off").waitFor();
   check(true, "patient's card shows 6/10 (4 more to go)");
-  const audit = sql(`select staff_name || '|' || s.name || '|' || manager_code_used from public.audit_log a
+  const audit =
+    sql(`select staff_name || '|' || s.name || '|' || manager_code_used from public.audit_log a
                      join public.sites s on s.id = a.site_id where action = 'visit_recorded' order by a.id limit 1`);
-  check(audit === "Receptionist|Chester|true", `audit log: Receptionist at Chester, manager code used (${audit})`);
-  check(sql(`select count(*) from public.audit_log where action = 'manager_code_failed'`) === "1", "wrong code attempt logged");
+  check(
+    audit === "Receptionist|Chester|true",
+    `audit log: Receptionist at Chester, manager code used (${audit})`,
+  );
+  check(
+    sql(
+      `select count(*) from public.audit_log where action = 'manager_code_failed'`,
+    ) === "1",
+    "wrong code attempt logged",
+  );
 
   await camBrowser.close();
   await browser.close();

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { getCurrentPatient } from "@/lib/auth/patient";
 import { requireManager, requireStaffAndSite } from "@/lib/auth/staff";
+import { parsePounds } from "@/lib/visit";
 import { offerWordingProblem, type OfferTemplateKey } from "@/lib/offers";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -22,6 +23,7 @@ const errors: Record<string, string> = {
   invalid_value: "The value must be between £1 and £500.",
   invalid_days: "Days must be between 1 and 365.",
   offer_not_found: "That offer isn't available.",
+  patient_not_found: "That patient's account no longer exists.",
   already_activated: "That offer is already active.",
   offer_lapsed: "Sorry, the time to activate that offer has passed.",
 };
@@ -157,5 +159,66 @@ export async function activateOffer(
     unstable_rethrow(error);
     console.error("[offers:activate] unexpected", error);
     return { error: "Sorry, that didn't work. Please try again." };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Manager: a personal offer for one patient (no stamps on the visit it's used)
+// ---------------------------------------------------------------------------
+export type PersonalState = { error?: string; sent?: boolean };
+
+export async function sendPersonalOffer(
+  _prev: PersonalState,
+  formData: FormData,
+): Promise<PersonalState> {
+  try {
+    const { staff, site } = await requireStaffAndSite();
+    if (staff.role !== "manager") return { error: errors.manager_only };
+    // Step 2 must have been shown and confirmed.
+    if (formData.get("confirmed") !== "yes")
+      return { error: "Please check the summary and confirm before sending." };
+    const patientId = String(formData.get("patient") ?? "");
+    if (!/^[0-9a-f-]{36}$/i.test(patientId))
+      return { error: errors.patient_not_found };
+    const name = String(formData.get("name") ?? "").trim();
+    const message = String(formData.get("message") ?? "").trim();
+    const bad = offerWordingProblem(`${name} ${message}`);
+    if (bad)
+      return { error: `The wording can't mention "${bad}". Please change it.` };
+    const valuePence = parsePounds(String(formData.get("amount") ?? ""));
+    if (valuePence === null || valuePence < 100 || valuePence > 50000)
+      return { error: errors.invalid_value };
+    const activateDays = Number(formData.get("activateDays"));
+    const useDays = Number(formData.get("useDays"));
+    if (
+      ![activateDays, useDays].every(
+        (d) => Number.isInteger(d) && d >= 1 && d <= 365,
+      )
+    ) {
+      return { error: errors.invalid_days };
+    }
+    const { error } = await createAdminClient().rpc("send_custom_offer", {
+      p_staff_id: staff.id,
+      p_site_id: site.id,
+      p_patient_id: patientId,
+      p_name: name,
+      p_message: message,
+      p_value_pence: valuePence,
+      p_activate_days: activateDays,
+      p_use_days: useDays,
+    });
+    if (error) {
+      const known = errors[code(error)];
+      if (!known) console.error("[offers:personal]", error);
+      return {
+        error: known ?? "Sorry, the offer could not be sent. Please try again.",
+      };
+    }
+    revalidatePath("/staff", "layout");
+    return { sent: true };
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("[offers:personal] unexpected", error);
+    return { error: "Sorry, the offer could not be sent. Please try again." };
   }
 }

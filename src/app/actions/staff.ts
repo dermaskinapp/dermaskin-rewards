@@ -3,9 +3,20 @@
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { listSites, rememberSite, requireManager, requireStaff, requireStaffAndSite } from "@/lib/auth/staff";
+import {
+  listSites,
+  rememberSite,
+  requireManager,
+  requireStaff,
+  requireStaffAndSite,
+} from "@/lib/auth/staff";
 import { verifyQrToken } from "@/lib/qr";
-import { findPatientByMemberCode, getVisitContext, searchPatients, type PatientRow } from "@/lib/staff-data";
+import {
+  findPatientByMemberCode,
+  getVisitContext,
+  searchPatients,
+  type PatientRow,
+} from "@/lib/staff-data";
 import { parsePounds, previewVisit } from "@/lib/visit";
 
 // ---------------------------------------------------------------------------
@@ -24,17 +35,34 @@ export async function chooseSite(slug: string): Promise<boolean> {
 // ---------------------------------------------------------------------------
 // Finding the patient
 // ---------------------------------------------------------------------------
-export type SearchState = { query?: string; results?: PatientRow[]; message?: string };
+export type SearchState = {
+  query?: string;
+  results?: PatientRow[];
+  message?: string;
+};
 
-export async function findPatients(_prev: SearchState, formData: FormData): Promise<SearchState> {
+export async function findPatients(
+  _prev: SearchState,
+  formData: FormData,
+): Promise<SearchState> {
   await requireStaff();
   const query = String(formData.get("q") ?? "").trim();
-  if (query.length < 2) return { query, message: "Type at least 2 letters, a mobile number or a member code." };
+  if (query.length < 2)
+    return {
+      query,
+      message: "Type at least 2 letters, a mobile number or a member code.",
+    };
   const results = await searchPatients(query);
-  return { query, results, message: results.length ? undefined : "No patients found." };
+  return {
+    query,
+    results,
+    message: results.length ? undefined : "No patients found.",
+  };
 }
 
-export type ScanResult = { ok: true; patientId: string } | { ok: false; message: string };
+export type ScanResult =
+  | { ok: true; patientId: string }
+  | { ok: false; message: string };
 
 export async function lookupQr(token: string): Promise<ScanResult> {
   await requireStaff();
@@ -49,7 +77,9 @@ export async function lookupQr(token: string): Promise<ScanResult> {
     };
   }
   const patientId = await findPatientByMemberCode(check.memberCode);
-  return patientId ? { ok: true, patientId } : { ok: false, message: "No patient found for that QR code." };
+  return patientId
+    ? { ok: true, patientId }
+    : { ok: false, message: "No patient found for that QR code." };
 }
 
 // ---------------------------------------------------------------------------
@@ -76,39 +106,54 @@ const visitErrors: Record<string, string> = {
   staff_not_allowed: "Your staff login is not active.",
   site_not_found: "Please choose your site again.",
   patient_not_found: "Patient not found.",
-  reward_not_available: "One of the rewards is no longer available (used or expired). Reload and try again.",
-  offer_not_available: "One of the offers is no longer available (used or expired). Reload and try again.",
-  voucher_not_available: "One of the vouchers is no longer available (used or expired). Reload and try again.",
-  voucher_minimum_not_met: "Referral vouchers need a treatment of £120 or more before discounts.",
-  voucher_treatment_not_confirmed: "Please confirm the voucher is used on a treatment (not products or prescription medication).",
-  new_patient_not_confirmed: "Please confirm this is a new patient (checked in Fresha) to use the welcome coupon.",
+  reward_not_available:
+    "One of the rewards is no longer available (used or expired). Reload and try again.",
+  offer_not_available:
+    "One of the offers is no longer available (used or expired). Reload and try again.",
+  voucher_not_available:
+    "One of the vouchers is no longer available (used or expired). Reload and try again.",
+  voucher_minimum_not_met:
+    "Referral vouchers need a treatment of £120 or more before discounts.",
+  voucher_treatment_not_confirmed:
+    "Please confirm the voucher is used on a treatment (not products or prescription medication).",
+  new_patient_not_confirmed:
+    "Please confirm this is a new patient (checked in Fresha) to use the welcome coupon.",
   manager_code_required: "More than 5 stamps needs the manager code.",
   manager_code_locked: "Too many wrong manager codes. Please wait 15 minutes.",
 };
 
 function errorCode(error: unknown): string {
-  if (error && typeof error === "object" && "message" in error) return String((error as { message: unknown }).message);
+  if (error && typeof error === "object" && "message" in error)
+    return String((error as { message: unknown }).message);
   return "";
 }
 
-export async function recordVisit(_prev: VisitState, formData: FormData): Promise<VisitState> {
+export async function recordVisit(
+  _prev: VisitState,
+  formData: FormData,
+): Promise<VisitState> {
   try {
     const { staff, site } = await requireStaffAndSite();
     const patientId = String(formData.get("patientId") ?? "");
     const totalPence = parsePounds(String(formData.get("total") ?? ""));
     if (totalPence === null) return { error: visitErrors.invalid_total };
 
-    const ids = (name: string) => formData.getAll(name).map(String).filter(Boolean);
+    const ids = (name: string) =>
+      formData.getAll(name).map(String).filter(Boolean);
     const rewardIds = ids("reward");
     const offerIds = ids("offer");
     const voucherIds = ids("voucher");
-    const managerCode = String(formData.get("managerCode") ?? "").trim() || null;
+    const managerCode =
+      String(formData.get("managerCode") ?? "").trim() || null;
 
     // Recompute with server data to decide if the manager code is needed.
     const context = await getVisitContext(patientId);
     if (!context) return { error: visitErrors.patient_not_found };
     const chosen = context.items.filter(
-      (i) => rewardIds.includes(i.id) || offerIds.includes(i.id) || voucherIds.includes(i.id),
+      (i) =>
+        rewardIds.includes(i.id) ||
+        offerIds.includes(i.id) ||
+        voucherIds.includes(i.id),
     );
     const preview = previewVisit({
       totalPence,
@@ -125,7 +170,12 @@ export async function recordVisit(_prev: VisitState, formData: FormData): Promis
         p_site_id: site.id,
         p_code: managerCode,
       });
-      if (error) return { error: visitErrors[errorCode(error)] ?? "Could not check the manager code." };
+      if (error)
+        return {
+          error:
+            visitErrors[errorCode(error)] ??
+            "Could not check the manager code.",
+        };
       if (!ok) return { error: "That manager code is wrong." };
     }
 
@@ -144,7 +194,10 @@ export async function recordVisit(_prev: VisitState, formData: FormData): Promis
     if (error) {
       const known = visitErrors[errorCode(error)];
       if (!known) console.error("[staff:recordVisit]", error);
-      return { error: known ?? "Sorry, the visit could not be saved. Please try again." };
+      return {
+        error:
+          known ?? "Sorry, the visit could not be saved. Please try again.",
+      };
     }
 
     const r = data as Record<string, unknown>;
@@ -178,18 +231,29 @@ export async function recordVisit(_prev: VisitState, formData: FormData): Promis
 // ---------------------------------------------------------------------------
 export type CodeState = { error?: string; saved?: boolean };
 
-export async function changeManagerCode(_prev: CodeState, formData: FormData): Promise<CodeState> {
+export async function changeManagerCode(
+  _prev: CodeState,
+  formData: FormData,
+): Promise<CodeState> {
   try {
     const manager = await requireManager();
     const code = String(formData.get("code") ?? "").trim();
     const confirm = String(formData.get("confirm") ?? "").trim();
-    if (!/^\d{6,10}$/.test(code)) return { error: "The code must be 6 to 10 digits." };
-    if (/^(\d)\1+$/.test(code) || "01234567890".includes(code) || "09876543210".includes(code)) {
+    if (!/^\d{6,10}$/.test(code))
+      return { error: "The code must be 6 to 10 digits." };
+    if (
+      /^(\d)\1+$/.test(code) ||
+      "01234567890".includes(code) ||
+      "09876543210".includes(code)
+    ) {
       return { error: "Please choose a code that is harder to guess." };
     }
     if (code !== confirm) return { error: "The two codes don't match." };
     const admin = createAdminClient();
-    const { error } = await admin.rpc("set_manager_code", { new_code: code, changed_by: manager.id });
+    const { error } = await admin.rpc("set_manager_code", {
+      new_code: code,
+      changed_by: manager.id,
+    });
     if (error) return { error: "Could not save the code. Please try again." };
     await admin.from("audit_log").insert({
       staff_id: manager.id,
@@ -225,14 +289,22 @@ function rewardNote(r: Record<string, unknown>): string {
   const notes: string[] = [];
   const withdrawn = Number(r.rewards_withdrawn ?? 0);
   const absorbed = Number(r.rewards_absorbed ?? 0);
-  if (withdrawn) notes.push(`${withdrawn === 1 ? "An unused £50 reward was" : `${withdrawn} unused £50 rewards were`} withdrawn.`);
-  if (absorbed) notes.push(`${absorbed === 1 ? "A £50 reward had already been used" : `${absorbed} £50 rewards had already been used`}: the clinic absorbs it (logged).`);
+  if (withdrawn)
+    notes.push(
+      `${withdrawn === 1 ? "An unused £50 reward was" : `${withdrawn} unused £50 rewards were`} withdrawn.`,
+    );
+  if (absorbed)
+    notes.push(
+      `${absorbed === 1 ? "A £50 reward had already been used" : `${absorbed} £50 rewards had already been used`}: the clinic absorbs it (logged).`,
+    );
   return notes.length ? ` ${notes.join(" ")}` : "";
 }
 
 async function runCorrection(
   label: string,
-  run: (ctx: Awaited<ReturnType<typeof requireStaffAndSite>>) => Promise<CorrectionState>,
+  run: (
+    ctx: Awaited<ReturnType<typeof requireStaffAndSite>>,
+  ) => Promise<CorrectionState>,
 ): Promise<CorrectionState> {
   try {
     const ctx = await requireStaffAndSite();
@@ -249,12 +321,18 @@ async function runCorrection(
 function rpcError(label: string, error: unknown): CorrectionState {
   const known = correctionErrors[errorCode(error)];
   if (!known) console.error(`[staff:${label}]`, error);
-  return { error: known ?? "Sorry, that could not be saved. Please try again." };
+  return {
+    error: known ?? "Sorry, that could not be saved. Please try again.",
+  };
 }
 
-const readReason = (formData: FormData) => String(formData.get("reason") ?? "").trim();
+const readReason = (formData: FormData) =>
+  String(formData.get("reason") ?? "").trim();
 
-export async function refundVisit(_prev: CorrectionState, formData: FormData): Promise<CorrectionState> {
+export async function refundVisit(
+  _prev: CorrectionState,
+  formData: FormData,
+): Promise<CorrectionState> {
   return runCorrection("refundVisit", async ({ staff, site }) => {
     const reason = readReason(formData);
     if (reason.length < 3) return { error: correctionErrors.reason_required };
@@ -281,11 +359,15 @@ export async function refundVisit(_prev: CorrectionState, formData: FormData): P
   });
 }
 
-export async function removeStamps(_prev: CorrectionState, formData: FormData): Promise<CorrectionState> {
+export async function removeStamps(
+  _prev: CorrectionState,
+  formData: FormData,
+): Promise<CorrectionState> {
   return runCorrection("removeStamps", async ({ staff, site }) => {
     const reason = readReason(formData);
     const count = Number(formData.get("stamps"));
-    if (!Number.isInteger(count) || count < 1) return { error: correctionErrors.invalid_stamps };
+    if (!Number.isInteger(count) || count < 1)
+      return { error: correctionErrors.invalid_stamps };
     if (reason.length < 3) return { error: correctionErrors.reason_required };
     const { data, error } = await createAdminClient().rpc("remove_stamps", {
       p_patient_id: String(formData.get("patientId") ?? ""),
@@ -296,19 +378,27 @@ export async function removeStamps(_prev: CorrectionState, formData: FormData): 
     });
     if (error) return rpcError("removeStamps", error);
     const r = data as Record<string, unknown>;
-    return { message: `${stampWord(count)} removed; card now ${r.on_card}/10.${rewardNote(r)}` };
+    return {
+      message: `${stampWord(count)} removed; card now ${r.on_card}/10.${rewardNote(r)}`,
+    };
   });
 }
 
-export async function transferPaperStamps(_prev: CorrectionState, formData: FormData): Promise<CorrectionState> {
+export async function transferPaperStamps(
+  _prev: CorrectionState,
+  formData: FormData,
+): Promise<CorrectionState> {
   return runCorrection("transferPaperStamps", async ({ staff, site }) => {
     const reason = readReason(formData) || "Transferred from paper card";
     const count = Number(formData.get("stamps"));
-    if (!Number.isInteger(count) || count < 1 || count > 30) return { error: "Enter between 1 and 30 stamps." };
-    const managerCode = String(formData.get("managerCode") ?? "").trim() || null;
+    if (!Number.isInteger(count) || count < 1 || count > 30)
+      return { error: "Enter between 1 and 30 stamps." };
+    const managerCode =
+      String(formData.get("managerCode") ?? "").trim() || null;
     const admin = createAdminClient();
     if (count > 5) {
-      if (!managerCode) return { error: correctionErrors.manager_code_required };
+      if (!managerCode)
+        return { error: correctionErrors.manager_code_required };
       const { data: ok, error } = await admin.rpc("try_manager_code", {
         p_staff_id: staff.id,
         p_site_id: site.id,
@@ -331,7 +421,9 @@ export async function transferPaperStamps(_prev: CorrectionState, formData: Form
     return {
       message:
         `${stampWord(count)} added from the paper card; card now ${r.on_card}/10.` +
-        (issued ? ` Card complete: £50 reward issued${issued > 1 ? ` ×${issued}` : ""}.` : "") +
+        (issued
+          ? ` Card complete: £50 reward issued${issued > 1 ? ` ×${issued}` : ""}.`
+          : "") +
         (r.manager_code_used ? " Manager code used (logged)." : ""),
     };
   });

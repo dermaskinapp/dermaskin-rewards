@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SystemStatus } from "@/components/SystemStatus";
 
-export const metadata: Metadata = { title: "System check | Dermaskin Rewards", robots: { index: false } };
+export const metadata: Metadata = {
+  title: "System check | Dermaskin Rewards",
+  robots: { index: false },
+};
 
 // For the owner: is the app connected to the database and is the server key OK?
 export default function StatusPage() {

@@ -18,7 +18,9 @@ export async function getCurrentPatient(): Promise<CurrentPatient | null> {
   if (!auth.user) return null;
   const { data } = await supabase
     .from("patients")
-    .select("id, full_name, member_code, stamps_total, marketing_opt_in, last_visit_at")
+    .select(
+      "id, full_name, member_code, stamps_total, marketing_opt_in, last_visit_at",
+    )
     .eq("user_id", auth.user.id)
     .maybeSingle();
   if (!data) return null;

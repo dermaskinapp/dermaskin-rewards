@@ -16,7 +16,9 @@ export type ContactSite = {
 export async function getContactGroups(): Promise<ContactSite[]> {
   const { data } = await createAdminClient()
     .from("sites")
-    .select("name, whatsapp_number, phone_number, email, emergency_number, instagram_handle, instagram_url, facebook_url")
+    .select(
+      "name, whatsapp_number, phone_number, email, emergency_number, instagram_handle, instagram_url, facebook_url",
+    )
     .eq("active", true)
     .order("sort_order");
   const groups = new Map<string, ContactSite>();
@@ -33,7 +35,11 @@ export async function getContactGroups(): Promise<ContactSite[]> {
     };
     const key = JSON.stringify({ ...site, name: "" });
     const existing = groups.get(key);
-    if (existing) existing.name = `${existing.name} and ${site.name}`.replace(/ and (.*) and /, ", $1 and ");
+    if (existing)
+      existing.name = `${existing.name} and ${site.name}`.replace(
+        / and (.*) and /,
+        ", $1 and ",
+      );
     else groups.set(key, site);
   }
   return [...groups.values()];

@@ -28,32 +28,50 @@ export default function CardPage() {
   );
 }
 
-const ukDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
+const ukDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "Europe/London",
+});
 
 async function Card() {
   const patient = await getCurrentPatient();
   if (!patient) redirect("/sign-in");
   const { onCard, toGo } = cardProgress(patient.stampsTotal);
-  const [ready, offers] = await Promise.all([getReadyToUse(patient.id), getMyOffers(patient.id)]);
+  const [ready, offers] = await Promise.all([
+    getReadyToUse(patient.id),
+    getMyOffers(patient.id),
+  ]);
   const waiting = groupOffers(offers).available.length;
 
   return (
     <>
       <h1 className="text-2xl font-extrabold">Hello {patient.firstName}</h1>
 
-      <section className="mt-6 rounded-2xl bg-white p-5 shadow-sm" aria-labelledby="card-heading">
+      <section
+        className="mt-6 rounded-2xl bg-white p-5 shadow-sm"
+        aria-labelledby="card-heading"
+      >
         <h2 id="card-heading" className="text-lg font-bold">
           Your stamp card
         </h2>
-        <ol className="mt-4 grid grid-cols-5 gap-3" aria-label={`${onCard} of ${STAMPS_PER_CARD} stamps`}>
+        <ol
+          className="mt-4 grid grid-cols-5 gap-3"
+          aria-label={`${onCard} of ${STAMPS_PER_CARD} stamps`}
+        >
           {Array.from({ length: STAMPS_PER_CARD }, (_, i) => (
             <li
               key={i}
               className={`flex aspect-square items-center justify-center rounded-full border-2 ${
-                i < onCard ? "border-sage bg-tint" : "border-dashed border-navy/20"
+                i < onCard
+                  ? "border-sage bg-tint"
+                  : "border-dashed border-navy/20"
               }`}
             >
-              {i < onCard ? <Butterfly size={30} className="text-sage" /> : null}
+              {i < onCard ? (
+                <Butterfly size={30} className="text-sage" />
+              ) : null}
             </li>
           ))}
         </ol>
@@ -86,36 +104,58 @@ async function Card() {
           Ready to use
         </h2>
         {ready.length === 0 ? (
-          <p className="mt-1 text-base">Nothing yet. Your £50 reward appears here when your card is full.</p>
+          <p className="mt-1 text-base">
+            Nothing yet. Your £50 reward appears here when your card is full.
+          </p>
         ) : (
           <ul className="mt-2 space-y-2">
             {ready.map((item) => (
-              <li key={item.id} className="flex items-center gap-3 rounded-xl bg-white p-4 shadow-sm">
-                <span className="text-2xl font-extrabold">{formatPence(item.valuePence)}</span>
+              <li
+                key={item.id}
+                className="flex items-center gap-3 rounded-xl bg-white p-4 shadow-sm"
+              >
+                <span className="text-2xl font-extrabold">
+                  {formatPence(item.valuePence)}
+                </span>
                 <span className="flex-1">
                   <span className="block font-bold">{item.title}</span>
-                  <span className="block text-sm">Use by {ukDate.format(new Date(item.useBy))}</span>
+                  <span className="block text-sm">
+                    Use by {ukDate.format(new Date(item.useBy))}
+                  </span>
                   <span className="block text-sm">{item.note}</span>
                 </span>
               </li>
             ))}
           </ul>
         )}
-        {ready.length ? <p className="mt-2 text-sm">Show your QR code at reception and we&apos;ll take it off your bill.</p> : null}
+        {ready.length ? (
+          <p className="mt-2 text-sm">
+            Show your QR code at reception and we&apos;ll take it off your bill.
+          </p>
+        ) : null}
       </section>
 
       <dl className="mt-6 space-y-2 text-base">
         <div className="flex justify-between">
           <dt>Member code</dt>
-          <dd className="font-mono font-bold tracking-wider">{patient.memberCode}</dd>
+          <dd className="font-mono font-bold tracking-wider">
+            {patient.memberCode}
+          </dd>
         </div>
         <div className="flex justify-between">
           <dt>Last visit</dt>
-          <dd>{patient.lastVisitAt ? ukDate.format(new Date(patient.lastVisitAt)) : "Not yet"}</dd>
+          <dd>
+            {patient.lastVisitAt
+              ? ukDate.format(new Date(patient.lastVisitAt))
+              : "Not yet"}
+          </dd>
         </div>
       </dl>
 
-      <Link href="/refer" className="mt-6 flex min-h-12 items-center justify-between rounded-xl bg-tint px-4 font-bold">
+      <Link
+        href="/refer"
+        className="mt-6 flex min-h-12 items-center justify-between rounded-xl bg-tint px-4 font-bold"
+      >
         <span>Give £20, get £20: invite a friend</span>
         <span aria-hidden>→</span>
       </Link>
@@ -127,13 +167,19 @@ async function Card() {
       <PatientTabs current="/card" badge={waiting} />
 
       <p className="mt-6 text-center">
-        <Link href="/account/delete" className="inline-flex min-h-11 items-center text-sm underline">
+        <Link
+          href="/account/delete"
+          className="inline-flex min-h-11 items-center text-sm underline"
+        >
           Delete my account
         </Link>
       </p>
 
       <form action={signOut} className="mt-2">
-        <button type="submit" className="min-h-12 w-full text-base font-semibold underline">
+        <button
+          type="submit"
+          className="min-h-12 w-full text-base font-semibold underline"
+        >
           Sign out
         </button>
       </form>

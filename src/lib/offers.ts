@@ -40,6 +40,8 @@ export type PatientOffer = {
   useBy: string | null;
   usedAt: string | null;
   withdrawnAt: string | null;
+  /** Personal offer: the visit it is used on earns no stamps. */
+  noStamps?: boolean;
 };
 
 export type OfferState =

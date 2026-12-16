@@ -14,9 +14,14 @@ export async function SystemStatus() {
   const health = await checkHealth();
   const key = serverKeyText[health.serverKey];
   if (health.status === "ok") {
-    return <>System check: database connected ({health.sites.join(" and ")}); {key}.</>;
+    return (
+      <>
+        System check: database connected ({health.sites.join(" and ")}); {key}.
+      </>
+    );
   }
-  if (health.status === "not_configured") return <>System check: database not configured yet; {key}.</>;
+  if (health.status === "not_configured")
+    return <>System check: database not configured yet; {key}.</>;
   return (
     <>
       System check: database not reachable; {key}.

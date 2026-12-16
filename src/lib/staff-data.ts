@@ -21,6 +21,8 @@ export type Redeemable = {
   expiresAt: string;
   minTotalPence?: number;
   voucherKind?: "welcome" | "thank_you";
+  /** Personal offer: using it means no stamps for this visit. */
+  noStamps?: boolean;
 };
 
 export type VisitContext = {
@@ -31,7 +33,8 @@ export type VisitContext = {
   items: Redeemable[];
 };
 
-const patientColumns = "id, full_name, mobile, member_code, stamps_total, last_visit_at, marketing_opt_in";
+const patientColumns =
+  "id, full_name, mobile, member_code, stamps_total, last_visit_at, marketing_opt_in";
 
 function toRow(p: Record<string, unknown>): PatientRow {
   return {
@@ -54,10 +57,25 @@ export async function searchPatients(query: string): Promise<PatientRow[]> {
   let request = admin.from("patients").select(patientColumns).limit(20);
   if (mobile) request = request.eq("mobile", mobile);
   else if (q.includes("@")) request = request.ilike("email", q);
-  else if (/^[A-Za-z0-9]{8}$/.test(q) && /\d/.test(q)) request = request.eq("member_code", q.toUpperCase());
-  else request = request.ilike("full_name", `%${q.replace(/[%_\\]/g, "")}%`).order("full_name");
+  else if (/^[A-Za-z0-9]{8}$/.test(q) && /\d/.test(q))
+    request = request.eq("member_code", q.toUpperCase());
+  else
+    request = request
+      .ilike("full_name", `%${q.replace(/[%_\\]/g, "")}%`)
+      .order("full_name");
   const { data } = await request;
   return (data ?? []).map(toRow);
+}
+
+/** One patient by id (null if their account no longer exists). */
+export async function getPatientRow(id: string): Promise<PatientRow | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { data } = await createAdminClient()
+    .from("patients")
+    .select(patientColumns)
+    .eq("id", id)
+    .maybeSingle();
+  return data ? toRow(data) : null;
 }
 
 export async function findPatientByMemberCode(code: string) {
@@ -69,49 +87,67 @@ export async function findPatientByMemberCode(code: string) {
   return data?.id as string | undefined;
 }
 
-const gbpWhole = (pence: number) => `£${(pence / 100).toFixed(pence % 100 ? 2 : 0)}`;
+const gbpWhole = (pence: number) =>
+  `£${(pence / 100).toFixed(pence % 100 ? 2 : 0)}`;
 
 /** Everything reception needs to record a visit for one patient. */
-export async function getVisitContext(patientId: string): Promise<VisitContext | null> {
+export async function getVisitContext(
+  patientId: string,
+): Promise<VisitContext | null> {
   const admin = createAdminClient();
   const now = new Date().toISOString();
-  const { data: p } = await admin.from("patients").select(patientColumns).eq("id", patientId).maybeSingle();
+  const { data: p } = await admin
+    .from("patients")
+    .select(patientColumns)
+    .eq("id", patientId)
+    .maybeSingle();
   if (!p) return null;
 
-  const [today, visitCount, referral, rewards, offers, vouchers] = await Promise.all([
-    admin.from("visits").select("stamps").eq("patient_id", patientId).eq("uk_date", ukDate()).is("refunded_at", null),
-    admin.from("visits").select("id", { count: "exact", head: true }).eq("patient_id", patientId),
-    admin
-      .from("referrals")
-      .select("confirmed_new_patient_at, referrer:patients!referrals_referrer_id_fkey(full_name)")
-      .eq("referred_id", patientId)
-      .maybeSingle(),
-    admin
-      .from("rewards")
-      .select("id, value_pence, expires_at")
-      .eq("patient_id", patientId)
-      .is("used_at", null)
-      .is("withdrawn_at", null)
-      .gt("expires_at", now)
-      .order("expires_at"),
-    admin
-      .from("patient_offers")
-      .select("id, name, value_pence, use_by")
-      .eq("patient_id", patientId)
-      .not("activated_at", "is", null)
-      .is("used_at", null)
-      .is("withdrawn_at", null)
-      .gt("use_by", now)
-      .order("use_by"),
-    admin
-      .from("vouchers")
-      .select("id, kind, value_pence, min_total_pence, expires_at")
-      .eq("patient_id", patientId)
-      .is("used_at", null)
-      .is("withdrawn_at", null)
-      .gt("expires_at", now)
-      .order("expires_at"),
-  ]);
+  const [today, visitCount, referral, rewards, offers, vouchers] =
+    await Promise.all([
+      admin
+        .from("visits")
+        .select("stamps")
+        .eq("patient_id", patientId)
+        .eq("uk_date", ukDate())
+        .is("refunded_at", null),
+      admin
+        .from("visits")
+        .select("id", { count: "exact", head: true })
+        .eq("patient_id", patientId),
+      admin
+        .from("referrals")
+        .select(
+          "confirmed_new_patient_at, referrer:patients!referrals_referrer_id_fkey(full_name)",
+        )
+        .eq("referred_id", patientId)
+        .maybeSingle(),
+      admin
+        .from("rewards")
+        .select("id, value_pence, expires_at")
+        .eq("patient_id", patientId)
+        .is("used_at", null)
+        .is("withdrawn_at", null)
+        .gt("expires_at", now)
+        .order("expires_at"),
+      admin
+        .from("patient_offers")
+        .select("id, name, value_pence, use_by, no_stamps")
+        .eq("patient_id", patientId)
+        .not("activated_at", "is", null)
+        .is("used_at", null)
+        .is("withdrawn_at", null)
+        .gt("use_by", now)
+        .order("use_by"),
+      admin
+        .from("vouchers")
+        .select("id, kind, value_pence, min_total_pence, expires_at")
+        .eq("patient_id", patientId)
+        .is("used_at", null)
+        .is("withdrawn_at", null)
+        .gt("expires_at", now)
+        .order("expires_at"),
+    ]);
 
   const items: Redeemable[] = [
     ...(rewards.data ?? []).map((r) => ({
@@ -124,14 +160,20 @@ export async function getVisitContext(patientId: string): Promise<VisitContext |
     ...(offers.data ?? []).map((o) => ({
       id: o.id,
       type: "offer" as const,
-      label: o.name,
+      label: o.no_stamps
+        ? `${o.name} (personal offer: no stamps this visit)`
+        : o.name,
       valuePence: o.value_pence,
       expiresAt: o.use_by,
+      noStamps: o.no_stamps,
     })),
     ...(vouchers.data ?? []).map((v) => ({
       id: v.id,
       type: "voucher" as const,
-      label: v.kind === "welcome" ? `${gbpWhole(v.value_pence)} welcome coupon (referred friend)` : `${gbpWhole(v.value_pence)} thank-you voucher (referral)`,
+      label:
+        v.kind === "welcome"
+          ? `${gbpWhole(v.value_pence)} welcome coupon (referred friend)`
+          : `${gbpWhole(v.value_pence)} thank-you voucher (referral)`,
       valuePence: v.value_pence,
       expiresAt: v.expires_at,
       minTotalPence: v.min_total_pence,
@@ -139,12 +181,21 @@ export async function getVisitContext(patientId: string): Promise<VisitContext |
     })),
   ];
 
-  const ref = referral.data as { confirmed_new_patient_at: string | null; referrer: { full_name: string } | null } | null;
+  const ref = referral.data as {
+    confirmed_new_patient_at: string | null;
+    referrer: { full_name: string } | null;
+  } | null;
   return {
     patient: toRow(p),
-    stampsToday: (today.data ?? []).reduce((sum, v) => sum + (v.stamps as number), 0),
+    stampsToday: (today.data ?? []).reduce(
+      (sum, v) => sum + (v.stamps as number),
+      0,
+    ),
     isNewPatient: (visitCount.count ?? 0) === 0,
-    referredBy: ref && !ref.confirmed_new_patient_at ? (ref.referrer?.full_name ?? "a friend") : null,
+    referredBy:
+      ref && !ref.confirmed_new_patient_at
+        ? (ref.referrer?.full_name ?? "a friend")
+        : null,
     items,
   };
 }
@@ -199,12 +250,15 @@ export type PatientHistory = {
 const redemptionLabel = (r: { item_type: string; value_pence: number }) =>
   `${gbpWhole(r.value_pence)} ${r.item_type === "reward" ? "loyalty reward" : r.item_type === "offer" ? "offer" : "voucher"}`;
 
-export function rewardStatus(r: {
-  used_at: string | null;
-  withdrawn_at: string | null;
-  absorbed_at: string | null;
-  expires_at: string;
-}, now = new Date()): RewardRow["status"] {
+export function rewardStatus(
+  r: {
+    used_at: string | null;
+    withdrawn_at: string | null;
+    absorbed_at: string | null;
+    expires_at: string;
+  },
+  now = new Date(),
+): RewardRow["status"] {
   if (r.absorbed_at) return "absorbed";
   if (r.withdrawn_at) return "withdrawn";
   if (r.used_at) return "used";
@@ -213,9 +267,15 @@ export function rewardStatus(r: {
 }
 
 /** Visits, stamp corrections and rewards for one patient (newest first). */
-export async function getPatientHistory(patientId: string): Promise<PatientHistory | null> {
+export async function getPatientHistory(
+  patientId: string,
+): Promise<PatientHistory | null> {
   const admin = createAdminClient();
-  const { data: p } = await admin.from("patients").select(patientColumns).eq("id", patientId).maybeSingle();
+  const { data: p } = await admin
+    .from("patients")
+    .select(patientColumns)
+    .eq("id", patientId)
+    .maybeSingle();
   if (!p) return null;
 
   const [visits, changes, rewards] = await Promise.all([
@@ -230,14 +290,18 @@ export async function getPatientHistory(patientId: string): Promise<PatientHisto
       .limit(50),
     admin
       .from("stamp_entries")
-      .select("id, created_at, kind, stamps, reason, manager_code_used, site:sites(name), staff:staff(display_name)")
+      .select(
+        "id, created_at, kind, stamps, reason, manager_code_used, site:sites(name), staff:staff(display_name)",
+      )
       .eq("patient_id", patientId)
       .neq("kind", "visit")
       .order("created_at", { ascending: false })
       .limit(50),
     admin
       .from("rewards")
-      .select("id, card_number, value_pence, issued_at, expires_at, used_at, withdrawn_at, withdrawn_reason, absorbed_at")
+      .select(
+        "id, card_number, value_pence, issued_at, expires_at, used_at, withdrawn_at, withdrawn_reason, absorbed_at",
+      )
       .eq("patient_id", patientId)
       .order("issued_at", { ascending: false }),
   ]);
@@ -246,7 +310,10 @@ export async function getPatientHistory(patientId: string): Promise<PatientHisto
 
   type Named = { name?: string; display_name?: string } | null;
   const visitRows = (visits.data ?? []) as unknown as Record<string, unknown>[];
-  const changeRows = (changes.data ?? []) as unknown as Record<string, unknown>[];
+  const changeRows = (changes.data ?? []) as unknown as Record<
+    string,
+    unknown
+  >[];
 
   const changeList: StampChangeRow[] = changeRows.map((c) => ({
     id: c.id as number,
@@ -271,7 +338,10 @@ export async function getPatientHistory(patientId: string): Promise<PatientHisto
       paidPence: v.paid_pence as number,
       stamps: v.stamps as number,
       managerCodeUsed: Boolean(v.manager_code_used),
-      redeemed: ((v.visit_redemptions as { item_type: string; value_pence: number }[]) ?? []).map(redemptionLabel),
+      redeemed: (
+        (v.visit_redemptions as { item_type: string; value_pence: number }[]) ??
+        []
+      ).map(redemptionLabel),
       refundedAt: (v.refunded_at as string | null) ?? null,
       refundReason: (v.refund_reason as string | null) ?? null,
     })),
@@ -285,6 +355,8 @@ export async function getPatientHistory(patientId: string): Promise<PatientHisto
       status: rewardStatus(r),
       note: r.withdrawn_reason ?? null,
     })),
-    paperStamps: changeList.filter((c) => c.kind === "paper_transfer").reduce((sum, c) => sum + c.stamps, 0),
+    paperStamps: changeList
+      .filter((c) => c.kind === "paper_transfer")
+      .reduce((sum, c) => sum + c.stamps, 0),
   };
 }

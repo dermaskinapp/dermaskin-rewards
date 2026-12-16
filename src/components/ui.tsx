@@ -4,10 +4,20 @@ import { Butterfly } from "./Butterfly";
 
 // Shared building blocks. Touch targets are at least 44px tall.
 
-export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
+export function AuthShell({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 py-8">
-      <Link href="/" className="flex items-center gap-2 self-center" aria-label="Dermaskin Rewards home">
+      <Link
+        href="/"
+        className="flex items-center gap-2 self-center"
+        aria-label="Dermaskin Rewards home"
+      >
         <Butterfly size={36} className="text-sage" />
         <span className="font-heading text-2xl font-extrabold">
           <span className="text-navy">derma</span>
@@ -26,9 +36,16 @@ export function Field({
   error,
   hint,
   ...input
-}: { label: string; name: string; error?: string; hint?: string } & ComponentProps<"input">) {
+}: {
+  label: string;
+  name: string;
+  error?: string;
+  hint?: string;
+} & ComponentProps<"input">) {
   const id = `f-${name}`;
-  const describedBy = [error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(" ");
+  const describedBy = [error ? `${id}-error` : null, hint ? `${id}-hint` : null]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div className="mb-4">
       <label htmlFor={id} className="mb-1 block text-sm font-semibold">
@@ -50,7 +67,10 @@ export function Field({
         {...input}
       />
       {error ? (
-        <p id={`${id}-error`} className="mt-1 text-sm font-medium text-emergency">
+        <p
+          id={`${id}-error`}
+          className="mt-1 text-sm font-medium text-emergency"
+        >
           {error}
         </p>
       ) : null}
@@ -58,7 +78,10 @@ export function Field({
   );
 }
 
-export function PrimaryButton({ children, ...props }: ComponentProps<"button">) {
+export function PrimaryButton({
+  children,
+  ...props
+}: ComponentProps<"button">) {
   return (
     <button
       {...props}
@@ -69,7 +92,13 @@ export function PrimaryButton({ children, ...props }: ComponentProps<"button">) 
   );
 }
 
-export function SecondaryLink({ href, children }: { href: string; children: ReactNode }) {
+export function SecondaryLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) {
   return (
     <Link
       href={href}
@@ -80,12 +109,20 @@ export function SecondaryLink({ href, children }: { href: string; children: Reac
   );
 }
 
-export function Notice({ tone = "info", children }: { tone?: "info" | "error"; children: ReactNode }) {
+export function Notice({
+  tone = "info",
+  children,
+}: {
+  tone?: "info" | "error";
+  children: ReactNode;
+}) {
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
       className={`mb-4 rounded-xl px-4 py-3 text-sm ${
-        tone === "error" ? "bg-emergency/10 text-emergency" : "bg-tint text-navy"
+        tone === "error"
+          ? "bg-emergency/10 text-emergency"
+          : "bg-tint text-navy"
       }`}
     >
       {children}
@@ -93,7 +130,13 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "error"; c
   );
 }
 
-export function PrimaryLink({ href, children }: { href: string; children: ReactNode }) {
+export function PrimaryLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) {
   return (
     <Link
       href={href}

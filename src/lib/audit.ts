@@ -26,29 +26,40 @@ export type AuditRow = {
   details: Record<string, unknown>;
 };
 
-const isDate = (v?: string) => Boolean(v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)));
+const isDate = (v?: string) =>
+  Boolean(v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)));
 const isUuid = (v?: string) => Boolean(v && /^[0-9a-f-]{36}$/i.test(v));
 
 /** Reads filters from the page address, ignoring anything malformed. */
-export function parseAuditFilters(sp: Record<string, string | string[] | undefined>): AuditFilters {
-  const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
+export function parseAuditFilters(
+  sp: Record<string, string | string[] | undefined>,
+): AuditFilters {
+  const one = (k: string) =>
+    typeof sp[k] === "string" ? (sp[k] as string) : undefined;
   const before = Number(one("before"));
   return {
     from: isDate(one("from")) ? one("from") : undefined,
     to: isDate(one("to")) ? one("to") : undefined,
     staff: isUuid(one("staff")) ? one("staff") : undefined,
     site: isUuid(one("site")) ? one("site") : undefined,
-    action: one("action") && /^[a-z_]{3,40}$/.test(one("action")!) ? one("action") : undefined,
+    action:
+      one("action") && /^[a-z_]{3,40}$/.test(one("action")!)
+        ? one("action")
+        : undefined,
     before: Number.isInteger(before) && before > 0 ? before : undefined,
   };
 }
 
 /** Newest first. Returns one page plus whether older entries exist. */
-export async function getAuditLog(f: AuditFilters): Promise<{ rows: AuditRow[]; hasMore: boolean }> {
+export async function getAuditLog(
+  f: AuditFilters,
+): Promise<{ rows: AuditRow[]; hasMore: boolean }> {
   const admin = createAdminClient();
   let q = admin
     .from("audit_log")
-    .select("id, created_at, staff_id, staff_name, site_id, action, patient_id, reason, manager_code_used, details")
+    .select(
+      "id, created_at, staff_id, staff_name, site_id, action, patient_id, reason, manager_code_used, details",
+    )
     .order("id", { ascending: false })
     .limit(AUDIT_PAGE_SIZE + 1);
   if (f.from) q = q.gte("created_at", ukDayStart(f.from));
@@ -66,8 +77,12 @@ export async function getAuditLog(f: AuditFilters): Promise<{ rows: AuditRow[]; 
 
   // Names are looked up now: the log itself holds only IDs, so a deleted
   // patient shows as "Deleted account" rather than leaving personal data behind.
-  const patientIds = [...new Set(page.map((r) => r.patient_id).filter(Boolean))] as string[];
-  const siteIds = [...new Set(page.map((r) => r.site_id).filter(Boolean))] as string[];
+  const patientIds = [
+    ...new Set(page.map((r) => r.patient_id).filter(Boolean)),
+  ] as string[];
+  const siteIds = [
+    ...new Set(page.map((r) => r.site_id).filter(Boolean)),
+  ] as string[];
   const [patients, sites] = await Promise.all([
     patientIds.length
       ? admin.from("patients").select("id, full_name").in("id", patientIds)
@@ -76,8 +91,12 @@ export async function getAuditLog(f: AuditFilters): Promise<{ rows: AuditRow[]; 
       ? admin.from("sites").select("id, name").in("id", siteIds)
       : Promise.resolve({ data: [] as { id: string; name: string }[] }),
   ]);
-  const patientName = new Map((patients.data ?? []).map((p) => [p.id, p.full_name as string]));
-  const siteName = new Map((sites.data ?? []).map((s) => [s.id, s.name as string]));
+  const patientName = new Map(
+    (patients.data ?? []).map((p) => [p.id, p.full_name as string]),
+  );
+  const siteName = new Map(
+    (sites.data ?? []).map((s) => [s.id, s.name as string]),
+  );
 
   return {
     hasMore: (data ?? []).length > AUDIT_PAGE_SIZE,
@@ -88,7 +107,9 @@ export async function getAuditLog(f: AuditFilters): Promise<{ rows: AuditRow[]; 
       siteName: r.site_id ? (siteName.get(r.site_id) ?? "Unknown site") : "",
       action: r.action,
       patientId: r.patient_id,
-      patientName: r.patient_id ? (patientName.get(r.patient_id) ?? "Deleted account") : null,
+      patientName: r.patient_id
+        ? (patientName.get(r.patient_id) ?? "Deleted account")
+        : null,
       reason: r.reason,
       managerCodeUsed: r.manager_code_used,
       details: (r.details as Record<string, unknown>) ?? {},
@@ -97,6 +118,12 @@ export async function getAuditLog(f: AuditFilters): Promise<{ rows: AuditRow[]; 
 }
 
 export async function listStaffForFilter() {
-  const { data } = await createAdminClient().from("staff").select("id, display_name").order("display_name");
-  return (data ?? []).map((s) => ({ id: s.id as string, name: s.display_name as string }));
+  const { data } = await createAdminClient()
+    .from("staff")
+    .select("id, display_name")
+    .order("display_name");
+  return (data ?? []).map((s) => ({
+    id: s.id as string,
+    name: s.display_name as string,
+  }));
 }

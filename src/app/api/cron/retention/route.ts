@@ -7,14 +7,24 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // <CRON_SECRET>"; without that secret set in Vercel it refuses to run.
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET?.trim();
-  if (!secret) return NextResponse.json({ error: "CRON_SECRET is not set" }, { status: 503 });
+  if (!secret)
+    return NextResponse.json(
+      { error: "CRON_SECRET is not set" },
+      { status: 503 },
+    );
   if (request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Not allowed" }, { status: 401 });
   }
-  const { data, error } = await createAdminClient().rpc("retention_candidates", { p_limit: 200 });
+  const { data, error } = await createAdminClient().rpc(
+    "retention_candidates",
+    { p_limit: 200 },
+  );
   if (error) {
     console.error("[cron:retention]", error);
-    return NextResponse.json({ error: "Could not list accounts" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Could not list accounts" },
+      { status: 500 },
+    );
   }
   let deleted = 0;
   for (const row of (data ?? []) as { patient_id: string }[]) {

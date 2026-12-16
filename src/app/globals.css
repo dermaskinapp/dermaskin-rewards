@@ -17,7 +17,8 @@
   --color-tint: var(--tint);
   --color-emergency: var(--emergency);
   --font-sans: var(--font-body-face), system-ui, sans-serif;
-  --font-heading: var(--font-heading-face), var(--font-body-face), system-ui, sans-serif;
+  --font-heading:
+    var(--font-heading-face), var(--font-body-face), system-ui, sans-serif;
 }
 
 body {
@@ -26,6 +27,8 @@ body {
   font-family: var(--font-sans);
 }
 
-h1, h2, h3 {
+h1,
+h2,
+h3 {
   font-family: var(--font-heading);
 }

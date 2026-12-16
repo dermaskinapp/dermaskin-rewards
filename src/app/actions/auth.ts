@@ -4,20 +4,31 @@ import { redirect, unstable_rethrow } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normaliseEmail, parseSignup, type SignupDetails } from "@/lib/signup";
-import { clearPending, getPendingEmail, getPendingSignup, setPending } from "@/lib/auth/pending";
+import {
+  clearPending,
+  getPendingEmail,
+  getPendingSignup,
+  setPending,
+} from "@/lib/auth/pending";
 
 /**
  * Runs a form action; if something unexpected fails (e.g. a missing key or
  * Supabase being down) the person sees a friendly message instead of a crash
  * page, and the real error goes to the server log (Vercel > Logs).
  */
-async function guarded(name: string, run: () => Promise<FormState>): Promise<FormState> {
+async function guarded(
+  name: string,
+  run: () => Promise<FormState>,
+): Promise<FormState> {
   try {
     return await run();
   } catch (error) {
     unstable_rethrow(error); // let redirects through
     console.error(`[auth:${name}] unexpected error`, error);
-    return { message: "Sorry, something went wrong on our side. Please try again in a minute." };
+    return {
+      message:
+        "Sorry, something went wrong on our side. Please try again in a minute.",
+    };
   }
 }
 
@@ -47,15 +58,18 @@ async function emailBelongsToStaff(email: string) {
 }
 
 async function createPatient(userId: string, d: SignupDetails) {
-  const { error } = await createAdminClient().rpc("create_patient_from_signup", {
-    p_user_id: userId,
-    p_full_name: d.fullName,
-    p_mobile: d.mobile,
-    p_email: d.email,
-    p_date_of_birth: d.dateOfBirth,
-    p_marketing_opt_in: d.marketingOptIn,
-    p_referral_code: d.referralCode,
-  });
+  const { error } = await createAdminClient().rpc(
+    "create_patient_from_signup",
+    {
+      p_user_id: userId,
+      p_full_name: d.fullName,
+      p_mobile: d.mobile,
+      p_email: d.email,
+      p_date_of_birth: d.dateOfBirth,
+      p_marketing_opt_in: d.marketingOptIn,
+      p_referral_code: d.referralCode,
+    },
+  );
   return error;
 }
 
@@ -89,7 +103,12 @@ async function startSignupImpl(formData: FormData): Promise<FormState> {
     };
   }
   if (await emailBelongsToStaff(details.email)) {
-    return { values, errors: { email: "This is a staff email. Please use your personal email." } };
+    return {
+      values,
+      errors: {
+        email: "This is a staff email. Please use your personal email.",
+      },
+    };
   }
 
   const supabase = await createClient();
@@ -98,7 +117,11 @@ async function startSignupImpl(formData: FormData): Promise<FormState> {
   const { data: auth } = await supabase.auth.getUser();
   if (auth.user && auth.user.email?.toLowerCase() === details.email) {
     const error = await createPatient(auth.user.id, details);
-    if (error) return { values, message: "Sorry, something went wrong. Please try again." };
+    if (error)
+      return {
+        values,
+        message: "Sorry, something went wrong. Please try again.",
+      };
     await clearPending();
     redirect("/card");
   }
@@ -119,7 +142,11 @@ async function startSignupImpl(formData: FormData): Promise<FormState> {
 async function startSignInImpl(formData: FormData): Promise<FormState> {
   const raw = String(formData.get("email") ?? "");
   const email = normaliseEmail(raw);
-  if (!email) return { values: { email: raw }, errors: { email: "Please enter a valid email address." } };
+  if (!email)
+    return {
+      values: { email: raw },
+      errors: { email: "Please enter a valid email address." },
+    };
 
   const supabase = await createClient();
   // Staff accounts are created on their first sign-in (they're on the staff list).
@@ -129,10 +156,14 @@ async function startSignInImpl(formData: FormData): Promise<FormState> {
     options: { shouldCreateUser: staff },
   });
   if (error) {
-    if (/signups? not allowed|not found|user/i.test(error.message) && error.status !== 429) {
+    if (
+      /signups? not allowed|not found|user/i.test(error.message) &&
+      error.status !== 429
+    ) {
       return {
         values: { email: raw },
-        message: "We couldn't find an account with that email. Is it the one you joined with?",
+        message:
+          "We couldn't find an account with that email. Is it the one you joined with?",
       };
     }
     return { values: { email: raw }, message: friendlyOtpError(error) };
@@ -155,20 +186,33 @@ async function verifyCodeImpl(formData: FormData): Promise<FormState> {
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  const { data, error } = await supabase.auth.verifyOtp({
+    email,
+    token,
+    type: "email",
+  });
   if (error || !data.user) {
-    return { errors: { code: "That code didn't work or has expired. Check it, or send a new one." } };
+    return {
+      errors: {
+        code: "That code didn't work or has expired. Check it, or send a new one.",
+      },
+    };
   }
   const user = data.user;
   const admin = createAdminClient();
 
   // Staff: link the login to their staff row and open the reception screen.
   if (user.email && (await emailBelongsToStaff(user.email))) {
-    const { data: staffId } = await admin.rpc("link_staff_login", { p_user_id: user.id, p_email: user.email });
+    const { data: staffId } = await admin.rpc("link_staff_login", {
+      p_user_id: user.id,
+      p_email: user.email,
+    });
     await clearPending();
     if (staffId) redirect("/staff");
     await supabase.auth.signOut();
-    return { message: "This staff login is not set up correctly. Please ask Dr Vik." };
+    return {
+      message: "This staff login is not set up correctly. Please ask Dr Vik.",
+    };
   }
 
   const { data: patient } = await admin
@@ -178,7 +222,10 @@ async function verifyCodeImpl(formData: FormData): Promise<FormState> {
     .maybeSingle();
 
   if (patient) {
-    await admin.from("patients").update({ last_sign_in_at: new Date().toISOString() }).eq("id", patient.id);
+    await admin
+      .from("patients")
+      .update({ last_sign_in_at: new Date().toISOString() })
+      .eq("id", patient.id);
   } else {
     const parsed = parseSignup((await getPendingSignup()) ?? {});
     if (!parsed.ok || parsed.data.email !== user.email?.toLowerCase()) {
@@ -187,7 +234,8 @@ async function verifyCodeImpl(formData: FormData): Promise<FormState> {
       redirect("/join?finish=1");
     }
     const createError = await createPatient(user.id, parsed.data);
-    if (createError) return { message: "Sorry, something went wrong. Please try again." };
+    if (createError)
+      return { message: "Sorry, something went wrong. Please try again." };
   }
 
   await clearPending();
@@ -201,7 +249,9 @@ async function resendCodeImpl(): Promise<FormState> {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: signup !== null || (await emailBelongsToStaff(email)) },
+    options: {
+      shouldCreateUser: signup !== null || (await emailBelongsToStaff(email)),
+    },
   });
   if (error) return { message: friendlyOtpError(error) };
   return { message: "We've sent a new code." };
@@ -220,25 +270,38 @@ export async function signOut() {
 // ---------------------------------------------------------------------------
 // Actions called by the forms
 // ---------------------------------------------------------------------------
-export async function startSignup(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function startSignup(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const result = await guarded("startSignup", () => startSignupImpl(formData));
   // Keep what they typed if we hit an unexpected error.
   if (!result.values && result.message) {
     result.values = Object.fromEntries(
-      ["fullName", "mobile", "email", "dateOfBirth", "marketingOptIn", "referralCode"].map((k) => [
-        k,
-        String(formData.get(k) ?? ""),
-      ]),
+      [
+        "fullName",
+        "mobile",
+        "email",
+        "dateOfBirth",
+        "marketingOptIn",
+        "referralCode",
+      ].map((k) => [k, String(formData.get(k) ?? "")]),
     );
   }
   return result;
 }
 
-export async function startSignIn(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function startSignIn(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
   return guarded("startSignIn", () => startSignInImpl(formData));
 }
 
-export async function verifyCode(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function verifyCode(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
   return guarded("verifyCode", () => verifyCodeImpl(formData));
 }
 

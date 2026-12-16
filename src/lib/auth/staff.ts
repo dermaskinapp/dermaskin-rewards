@@ -4,7 +4,11 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type CurrentStaff = { id: string; displayName: string; role: "receptionist" | "manager" };
+export type CurrentStaff = {
+  id: string;
+  displayName: string;
+  role: "receptionist" | "manager";
+};
 export type StaffSite = { id: string; slug: string; name: string };
 
 const SITE_COOKIE = "ds_site";
@@ -20,7 +24,9 @@ export async function getCurrentStaff(): Promise<CurrentStaff | null> {
     .eq("user_id", auth.user.id)
     .eq("active", true)
     .maybeSingle();
-  return data ? { id: data.id, displayName: data.display_name, role: data.role } : null;
+  return data
+    ? { id: data.id, displayName: data.display_name, role: data.role }
+    : null;
 }
 
 export async function requireStaff(): Promise<CurrentStaff> {

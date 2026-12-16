@@ -6,8 +6,19 @@ export type ServerKeyStatus = "ok" | "missing" | "rejected" | "error";
 
 export type Health =
   | { status: "not_configured"; serverKey: ServerKeyStatus }
-  | { status: "error"; reason: string; supabaseHost: string; message: string; serverKey: ServerKeyStatus }
-  | { status: "ok"; sites: string[]; supabaseHost: string; serverKey: ServerKeyStatus };
+  | {
+      status: "error";
+      reason: string;
+      supabaseHost: string;
+      message: string;
+      serverKey: ServerKeyStatus;
+    }
+  | {
+      status: "ok";
+      sites: string[];
+      supabaseHost: string;
+      serverKey: ServerKeyStatus;
+    };
 
 /** Plain-English reason for a failed database call (no secrets involved). */
 function explain(status: number, text: string): string {
@@ -23,7 +34,12 @@ function explain(status: number, text: string): string {
   if (status === 404 && /sites|relation|schema/i.test(text)) {
     return "the database tables are missing (setup SQL not run in this Supabase project)";
   }
-  if (status === 540 || status === 502 || status === 503 || /paused/i.test(text)) {
+  if (
+    status === 540 ||
+    status === 502 ||
+    status === 503 ||
+    /paused/i.test(text)
+  ) {
     return "the Supabase project is paused or restarting; check the Supabase dashboard";
   }
   if (/timeout|ETIMEDOUT|ECONNRESET|ECONNREFUSED|fetch failed/i.test(text)) {
@@ -33,15 +49,26 @@ function explain(status: number, text: string): string {
 }
 
 // Is the server-only secret key present and accepted? Never reveals the key.
-async function checkServerKey(url: string | undefined): Promise<ServerKeyStatus> {
+async function checkServerKey(
+  url: string | undefined,
+): Promise<ServerKeyStatus> {
   const secret = process.env.SUPABASE_SECRET_KEY?.trim();
   if (!url || !secret) return "missing";
   try {
-    const admin = createClient(url, secret, { auth: { persistSession: false } });
+    const admin = createClient(url, secret, {
+      auth: { persistSession: false },
+    });
     // app_settings is unreadable to the public key, so success proves the secret key works.
-    const { error, status } = await admin.from("app_settings").select("id", { head: true, count: "exact" });
+    const { error, status } = await admin
+      .from("app_settings")
+      .select("id", { head: true, count: "exact" });
     if (!error) return "ok";
-    if (status === 401 || status === 403 || /invalid|jwt|api key|unauthor/i.test(error.message)) return "rejected";
+    if (
+      status === 401 ||
+      status === 403 ||
+      /invalid|jwt|api key|unauthor/i.test(error.message)
+    )
+      return "rejected";
     return "error";
   } catch {
     return "error";
@@ -58,10 +85,18 @@ export async function checkHealth(): Promise<Health> {
   try {
     supabaseHost = new URL(config.url).host;
   } catch {
-    return { status: "error", reason: explain(0, "Invalid URL"), supabaseHost, message: "Invalid URL", serverKey };
+    return {
+      status: "error",
+      reason: explain(0, "Invalid URL"),
+      supabaseHost,
+      message: "Invalid URL",
+      serverKey,
+    };
   }
   try {
-    const supabase = createClient(config.url, config.key, { auth: { persistSession: false } });
+    const supabase = createClient(config.url, config.key, {
+      auth: { persistSession: false },
+    });
     const { data, error, status } = await supabase
       .from("sites")
       .select("name")
@@ -69,11 +104,28 @@ export async function checkHealth(): Promise<Health> {
       .order("sort_order");
     if (error) {
       const text = `${error.code ?? ""} ${error.message} ${error.details ?? ""} ${error.hint ?? ""}`;
-      return { status: "error", reason: explain(status, text), supabaseHost, message: error.message, serverKey };
+      return {
+        status: "error",
+        reason: explain(status, text),
+        supabaseHost,
+        message: error.message,
+        serverKey,
+      };
     }
-    return { status: "ok", sites: data.map((s) => s.name as string), supabaseHost, serverKey };
+    return {
+      status: "ok",
+      sites: data.map((s) => s.name as string),
+      supabaseHost,
+      serverKey,
+    };
   } catch (e) {
     const message = e instanceof Error ? e.message : "Unknown error";
-    return { status: "error", reason: explain(0, message), supabaseHost, message, serverKey };
+    return {
+      status: "error",
+      reason: explain(0, message),
+      supabaseHost,
+      message,
+      serverKey,
+    };
   }
 }

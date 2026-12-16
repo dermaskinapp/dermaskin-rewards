@@ -234,6 +234,11 @@ function VisitFormRound({
             → patient pays <strong>{formatPence(preview.paidPence)}</strong> →{" "}
             <strong>{stamps(preview.stampsGiven)}</strong>
           </p>
+          {preview.noStampsOffer ? (
+            <p className="mt-2 font-semibold">
+              No stamps this visit: a personal offer is being used.
+            </p>
+          ) : null}
           {preview.capped ? (
             <p className="mt-2 font-semibold">
               Daily limit: {stamps(stampsToday)} already today, so only{" "}

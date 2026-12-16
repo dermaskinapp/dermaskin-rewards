@@ -62,7 +62,7 @@ async function History({
   params: PageProps<"/staff/patient/[id]/history">["params"];
 }) {
   const { id } = await params;
-  await requireStaffAndSite();
+  const { staff } = await requireStaffAndSite();
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const history = await getPatientHistory(id);
   if (!history) notFound();
@@ -91,6 +91,14 @@ async function History({
           Offers: <strong>{patient.marketingOptIn ? "on" : "off"}</strong> (the
           patient changes this in their app)
         </p>
+        {staff.role === "manager" ? (
+          <Link
+            href={`/staff/offers/personal?patient=${patient.id}`}
+            className="mt-2 inline-flex min-h-11 items-center font-semibold underline"
+          >
+            Send a personal offer
+          </Link>
+        ) : null}
       </section>
 
       <section aria-labelledby="visits-heading">

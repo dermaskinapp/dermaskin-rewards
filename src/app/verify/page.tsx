@@ -5,7 +5,9 @@ import { AuthShell } from "@/components/ui";
 import { getPendingEmail } from "@/lib/auth/pending";
 import { VerifyForm } from "./VerifyForm";
 
-export const metadata: Metadata = { title: "Enter your code | Dermaskin Rewards" };
+export const metadata: Metadata = {
+  title: "Enter your code | Dermaskin Rewards",
+};
 
 export default function VerifyPage() {
   return (

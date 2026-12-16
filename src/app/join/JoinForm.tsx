@@ -6,7 +6,10 @@ import { startSignup, type FormState } from "@/app/actions/auth";
 import { Field, Notice, PrimaryButton } from "@/components/ui";
 
 export function JoinForm({ referralCode }: { referralCode: string | null }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(startSignup, {});
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    startSignup,
+    {},
+  );
   const v = state.values ?? {};
   const e = state.errors ?? {};
 
@@ -22,8 +25,19 @@ export function JoinForm({ referralCode }: { referralCode: string | null }) {
           ) : null}
         </Notice>
       ) : null}
-      <input type="hidden" name="referralCode" value={v.referralCode ?? referralCode ?? ""} />
-      <Field label="Full name" name="fullName" autoComplete="name" required defaultValue={v.fullName} error={e.fullName} />
+      <input
+        type="hidden"
+        name="referralCode"
+        value={v.referralCode ?? referralCode ?? ""}
+      />
+      <Field
+        label="Full name"
+        name="fullName"
+        autoComplete="name"
+        required
+        defaultValue={v.fullName}
+        error={e.fullName}
+      />
       <Field
         label="Mobile number"
         name="mobile"
@@ -61,11 +75,14 @@ export function JoinForm({ referralCode }: { referralCode: string | null }) {
           defaultChecked={v.marketingOptIn === "on"}
           className="mt-0.5 h-6 w-6 shrink-0 accent-navy"
         />
-        <span className="text-base">I&apos;d like to receive offers from Dermaskin</span>
+        <span className="text-base">
+          I&apos;d like to receive offers from Dermaskin
+        </span>
       </label>
 
       <p className="mb-6 text-sm">
-        By joining you agree to us using your details to run your loyalty card. See our{" "}
+        By joining you agree to us using your details to run your loyalty card.
+        See our{" "}
         <a
           href="https://dermaskin.co.uk/privacy-policy/"
           target="_blank"

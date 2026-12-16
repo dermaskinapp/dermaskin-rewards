@@ -8,7 +8,13 @@ const TABS = [
   { href: "/contact", label: "Contact" },
 ] as const;
 
-export function PatientTabs({ current, badge }: { current: (typeof TABS)[number]["href"]; badge?: number }) {
+export function PatientTabs({
+  current,
+  badge,
+}: {
+  current: (typeof TABS)[number]["href"];
+  badge?: number;
+}) {
   return (
     <nav
       aria-label="Main"
@@ -24,11 +30,20 @@ export function PatientTabs({ current, badge }: { current: (typeof TABS)[number]
                 current === t.href ? "text-navy" : "text-navy/70"
               }`}
             >
-              <span className={current === t.href ? "underline decoration-sage decoration-4 underline-offset-8" : ""}>
+              <span
+                className={
+                  current === t.href
+                    ? "underline decoration-sage decoration-4 underline-offset-8"
+                    : ""
+                }
+              >
                 {t.label}
               </span>
               {t.href === "/offers" && badge ? (
-                <span className="rounded-full bg-emergency px-2 text-sm text-white" aria-label={`${badge} waiting`}>
+                <span
+                  className="rounded-full bg-emergency px-2 text-sm text-white"
+                  aria-label={`${badge} waiting`}
+                >
                   {badge}
                 </span>
               ) : null}
