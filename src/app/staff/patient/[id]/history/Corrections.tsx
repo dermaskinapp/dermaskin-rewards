@@ -22,17 +22,41 @@ function ReasonField({ id, placeholder }: { id: string; placeholder: string }) {
   return (
     <label htmlFor={id} className="mt-3 block font-semibold">
       Reason (required)
-      <input id={id} name="reason" required minLength={3} maxLength={200} placeholder={placeholder} className={inputClass} />
+      <input
+        id={id}
+        name="reason"
+        required
+        minLength={3}
+        maxLength={200}
+        placeholder={placeholder}
+        className={inputClass}
+      />
     </label>
   );
 }
 
 /** "Refund" on one visit: asks for a reason, then confirms. */
 // Stays in place once the visit is refunded, so the confirmation stays visible.
-export function RefundVisit({ visitId, summary, refunded }: { visitId: string; summary: string; refunded: boolean }) {
+export function RefundVisit({
+  visitId,
+  summary,
+  refunded,
+}: {
+  visitId: string;
+  summary: string;
+  refunded: boolean;
+}) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState<CorrectionState, FormData>(refundVisit, {});
-  if (state.message) return <div className="w-full"><Result state={state} /></div>;
+  const [state, action, pending] = useActionState<CorrectionState, FormData>(
+    refundVisit,
+    {},
+  );
+  if (state.message)
+    return (
+      <div className="w-full">
+        <Result state={state} />
+      </div>
+    );
   if (refunded) return null;
   if (!open) {
     return (
@@ -50,10 +74,14 @@ export function RefundVisit({ visitId, summary, refunded }: { visitId: string; s
       <input type="hidden" name="visitId" value={visitId} />
       <p className="font-semibold">Refund {summary}?</p>
       <p className="text-sm">
-        Its stamps are removed. Any reward, offer or voucher used on that bill stays used. A £50 reward from a card
-        that is no longer complete is withdrawn (or absorbed by the clinic if already used).
+        Its stamps are removed. Any reward, offer or voucher used on that bill
+        stays used. A £50 reward from a card that is no longer complete is
+        withdrawn (or absorbed by the clinic if already used).
       </p>
-      <ReasonField id={`reason-${visitId}`} placeholder="e.g. Treatment refunded" />
+      <ReasonField
+        id={`reason-${visitId}`}
+        placeholder="e.g. Treatment refunded"
+      />
       <Result state={state} />
       <div className="mt-3 flex gap-3">
         <button
@@ -63,7 +91,11 @@ export function RefundVisit({ visitId, summary, refunded }: { visitId: string; s
         >
           {pending ? "Refunding…" : "Refund this visit"}
         </button>
-        <button type="button" onClick={() => setOpen(false)} className="min-h-12 rounded-xl px-4 font-semibold underline">
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="min-h-12 rounded-xl px-4 font-semibold underline"
+        >
           Cancel
         </button>
       </div>
@@ -71,13 +103,23 @@ export function RefundVisit({ visitId, summary, refunded }: { visitId: string; s
   );
 }
 
-export function RemoveStamps({ patientId, max }: { patientId: string; max: number }) {
-  const [state, action, pending] = useActionState<CorrectionState, FormData>(removeStamps, {});
+export function RemoveStamps({
+  patientId,
+  max,
+}: {
+  patientId: string;
+  max: number;
+}) {
+  const [state, action, pending] = useActionState<CorrectionState, FormData>(
+    removeStamps,
+    {},
+  );
   return (
     <form action={action} className="rounded-2xl bg-white p-4 shadow-sm">
       <h2 className="text-lg font-bold">Remove stamps given by mistake</h2>
       <p className="text-sm">
-        For a wrong amount on today&apos;s visit, refund that visit above and record it again instead.
+        For a wrong amount on today&apos;s visit, refund that visit above and
+        record it again instead.
       </p>
       <input type="hidden" name="patientId" value={patientId} />
       <label htmlFor="remove-stamps" className="mt-3 block font-semibold">
@@ -93,35 +135,52 @@ export function RemoveStamps({ patientId, max }: { patientId: string; max: numbe
           className={inputClass}
         />
       </label>
-      <ReasonField id="remove-reason" placeholder="e.g. Stamped twice by mistake" />
+      <ReasonField
+        id="remove-reason"
+        placeholder="e.g. Stamped twice by mistake"
+      />
       <div className="mt-3">
         <Result state={state} />
         <PrimaryButton type="submit" disabled={pending || max < 1}>
-          {max < 1 ? "No stamps to remove" : pending ? "Removing…" : "Remove stamps"}
+          {max < 1
+            ? "No stamps to remove"
+            : pending
+              ? "Removing…"
+              : "Remove stamps"}
         </PrimaryButton>
       </div>
     </form>
   );
 }
 
-export function PaperTransfer({ patientId, already }: { patientId: string; already: number }) {
+export function PaperTransfer({
+  patientId,
+  already,
+}: {
+  patientId: string;
+  already: number;
+}) {
   const [count, setCount] = useState("");
-  const [state, action, pending] = useActionState<CorrectionState, FormData>(async (prev, formData) => {
-    const result = await transferPaperStamps(prev, formData);
-    if (result.message) setCount(""); // saved: clear it so it can't be added twice
-    return result;
-  }, {});
+  const [state, action, pending] = useActionState<CorrectionState, FormData>(
+    async (prev, formData) => {
+      const result = await transferPaperStamps(prev, formData);
+      if (result.message) setCount(""); // saved: clear it so it can't be added twice
+      return result;
+    },
+    {},
+  );
   const needsCode = Number(count) > 5;
   return (
     <form action={action} className="rounded-2xl bg-white p-4 shadow-sm">
       <h2 className="text-lg font-bold">Transfer a paper card</h2>
       <p className="text-sm">
-        Count the stamps on the patient&apos;s paper card, add them here, then keep or destroy the paper card. More than
-        5 needs the manager code.
+        Count the stamps on the patient&apos;s paper card, add them here, then
+        keep or destroy the paper card. More than 5 needs the manager code.
       </p>
       {already > 0 ? (
         <p className="mt-2 rounded-xl bg-tint px-3 py-2 text-sm font-semibold">
-          {already} paper {already === 1 ? "stamp has" : "stamps have"} already been transferred for this patient.
+          {already} paper {already === 1 ? "stamp has" : "stamps have"} already
+          been transferred for this patient.
         </p>
       ) : null}
       <input type="hidden" name="patientId" value={patientId} />

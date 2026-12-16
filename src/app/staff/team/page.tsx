@@ -5,13 +5,18 @@ import { requireManager } from "@/lib/auth/staff";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SiteForm, StaffForm, type SiteRow, type StaffRow } from "./Forms";
 
-export const metadata: Metadata = { title: "Staff and sites | Dermaskin Reception" };
+export const metadata: Metadata = {
+  title: "Staff and sites | Dermaskin Reception",
+};
 
 export default function TeamPage() {
   return (
     <main>
       <p>
-        <Link href="/staff/settings" className="inline-flex min-h-11 items-center font-semibold underline">
+        <Link
+          href="/staff/settings"
+          className="inline-flex min-h-11 items-center font-semibold underline"
+        >
           ← Settings
         </Link>
       </p>
@@ -27,10 +32,16 @@ async function Team() {
   const me = await requireManager();
   const admin = createAdminClient();
   const [staff, sites] = await Promise.all([
-    admin.from("staff").select("id, display_name, email, role, active, user_id").order("active", { ascending: false }).order("display_name"),
+    admin
+      .from("staff")
+      .select("id, display_name, email, role, active, user_id")
+      .order("active", { ascending: false })
+      .order("display_name"),
     admin
       .from("sites")
-      .select("id, name, slug, whatsapp_number, phone_number, email, emergency_number, instagram_handle, instagram_url, facebook_url, active")
+      .select(
+        "id, name, slug, whatsapp_number, phone_number, email, emergency_number, instagram_handle, instagram_url, facebook_url, active",
+      )
       .order("sort_order"),
   ]);
   const staffRows: StaffRow[] = (staff.data ?? []).map((s) => ({
@@ -62,8 +73,9 @@ async function Team() {
           Staff logins
         </h2>
         <p className="text-base">
-          Staff sign in with their email and a code, like patients. Removing a login stops it working straight away;
-          its history stays in the audit log.
+          Staff sign in with their email and a code, like patients. Removing a
+          login stops it working straight away; its history stays in the audit
+          log.
         </p>
         <div className="mt-3 space-y-3">
           {staffRows.map((s) => (
@@ -80,7 +92,10 @@ async function Team() {
         <h2 id="sites-heading" className="text-xl font-extrabold">
           Sites
         </h2>
-        <p className="text-base">Contact details here appear on the patients&apos; Contact and Emergency screens.</p>
+        <p className="text-base">
+          Contact details here appear on the patients&apos; Contact and
+          Emergency screens.
+        </p>
         <div className="mt-3 space-y-3">
           {siteRows.map((s) => (
             <SiteForm key={s.id} site={s} />

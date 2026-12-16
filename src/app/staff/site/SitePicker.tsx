@@ -5,7 +5,13 @@ import { useState, useTransition } from "react";
 import { chooseSite } from "@/app/actions/staff";
 import type { StaffSite } from "@/lib/auth/staff";
 
-export function SitePicker({ sites, current }: { sites: StaffSite[]; current: string | null }) {
+export function SitePicker({
+  sites,
+  current,
+}: {
+  sites: StaffSite[];
+  current: string | null;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, start] = useTransition();
@@ -28,7 +34,9 @@ export function SitePicker({ sites, current }: { sites: StaffSite[]; current: st
               })
             }
             className={`min-h-16 rounded-2xl border-2 px-5 text-xl font-bold disabled:opacity-60 ${
-              current === s.slug ? "border-navy bg-navy text-white" : "border-navy bg-white text-navy"
+              current === s.slug
+                ? "border-navy bg-navy text-white"
+                : "border-navy bg-white text-navy"
             }`}
           >
             {s.name}

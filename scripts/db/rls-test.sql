@@ -601,19 +601,28 @@ select test.ok((select jsonb_array_length(c->'patients') = 1 and c->'patients'->
                        and (c->>'opted_out_count')::int = 1
                   from public.offer_candidates('birthday') c),
   'birthday list: opted-in patient with a birthday this month; opted-out one only counted');
+select test.ok(test.raises($q$select public.send_offer_batch('birthday', '00000000-0000-4000-a000-000000000002',
+                  (select id from public.sites where slug = 'manchester'),
+                  array['10000000-0000-4000-a000-000000000011']::uuid[])$q$, 'manager_only'),
+  'receptionist cannot send the birthday offer (only the manager sends offers)');
+select test.ok(test.raises($q$select public.send_offer_batch('winback', '00000000-0000-4000-a000-000000000002',
+                  (select id from public.sites where slug = 'manchester'),
+                  array['10000000-0000-4000-a000-000000000011']::uuid[])$q$, 'manager_only'),
+  'receptionist cannot send the we-miss-you offer');
+select test.ok((select count(*) = 0 from public.offer_batches), 'nothing was sent by the refused attempts');
 select test.ok((select (r->>'sent')::int = 1 and (r->>'skipped')::int = 2
-                  from public.send_offer_batch('birthday', '00000000-0000-4000-a000-000000000002',
+                  from public.send_offer_batch('birthday', '00000000-0000-4000-a000-000000000001',
                     (select id from public.sites where slug = 'manchester'),
                     array['10000000-0000-4000-a000-000000000011', '10000000-0000-4000-a000-000000000012',
                           '10000000-0000-4000-a000-000000000013']::uuid[]) r),
-  'receptionist approves the birthday list; opted-out and non-qualifying patients are skipped by the server');
+  'manager approves the birthday list; opted-out and non-qualifying patients are skipped by the server');
 select test.ok((select activate_by::date = (now() + interval '14 days')::date and activated_at is null and value_pence = 2500
                        and period_key = to_char(now() at time zone 'Europe/London', 'YYYY')
                   from public.patient_offers where patient_id = '10000000-0000-4000-a000-000000000011'),
   'birthday treat: £25, activate within 14 days');
 select test.ok((select jsonb_array_length(c->'patients') = 0 from public.offer_candidates('birthday') c),
   'birthday treat only once per year');
-select test.ok((public.send_offer_batch('birthday', '00000000-0000-4000-a000-000000000002',
+select test.ok((public.send_offer_batch('birthday', '00000000-0000-4000-a000-000000000001',
                   (select id from public.sites where slug = 'manchester'),
                   array['10000000-0000-4000-a000-000000000011']::uuid[])->>'sent')::int = 0,
   'sending the same list again sends nothing');

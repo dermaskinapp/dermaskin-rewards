@@ -14,10 +14,19 @@ export function offerWordingProblem(text: string): string | null {
 
 export type OfferTemplateKey = "birthday" | "seasonal" | "winback";
 
-export const OFFER_LISTS: { key: OfferTemplateKey; who: string; managerOnly: boolean }[] = [
-  { key: "birthday", who: "Opted-in patients with a birthday this month (once a year).", managerOnly: false },
-  { key: "winback", who: "Opted-in patients whose last visit was 6 or more months ago.", managerOnly: false },
-  { key: "seasonal", who: "All opted-in patients. The manager chooses when to send it.", managerOnly: true },
+export const OFFER_LISTS: { key: OfferTemplateKey; who: string }[] = [
+  {
+    key: "birthday",
+    who: "Opted-in patients with a birthday this month (once a year).",
+  },
+  {
+    key: "winback",
+    who: "Opted-in patients whose last visit was 6 or more months ago.",
+  },
+  {
+    key: "seasonal",
+    who: "All opted-in patients. The manager chooses when to send it.",
+  },
 ];
 
 export type PatientOffer = {
@@ -33,12 +42,19 @@ export type PatientOffer = {
   withdrawnAt: string | null;
 };
 
-export type OfferState = "available" | "active" | "used" | "lapsed" | "expired" | "withdrawn";
+export type OfferState =
+  | "available"
+  | "active"
+  | "used"
+  | "lapsed"
+  | "expired"
+  | "withdrawn";
 
 export function offerState(o: PatientOffer, now = new Date()): OfferState {
   if (o.withdrawnAt) return "withdrawn";
   if (o.usedAt) return "used";
-  if (!o.activatedAt) return new Date(o.activateBy) > now ? "available" : "lapsed";
+  if (!o.activatedAt)
+    return new Date(o.activateBy) > now ? "available" : "lapsed";
   return o.useBy && new Date(o.useBy) > now ? "active" : "expired";
 }
 
@@ -56,8 +72,15 @@ export function groupOffers(offers: PatientOffer[], now = new Date()) {
     else if (state === "active") active.push(o);
     else {
       const endedAt =
-        state === "used" ? o.usedAt! : state === "lapsed" ? o.activateBy : state === "expired" ? o.useBy! : o.withdrawnAt!;
-      if (new Date(endedAt).getTime() >= cutoff) past.push({ ...o, state, endedAt });
+        state === "used"
+          ? o.usedAt!
+          : state === "lapsed"
+            ? o.activateBy
+            : state === "expired"
+              ? o.useBy!
+              : o.withdrawnAt!;
+      if (new Date(endedAt).getTime() >= cutoff)
+        past.push({ ...o, state, endedAt });
     }
   }
   available.sort((a, b) => a.activateBy.localeCompare(b.activateBy));

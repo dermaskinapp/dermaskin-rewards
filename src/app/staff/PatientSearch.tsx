@@ -6,7 +6,10 @@ import { findPatients, type SearchState } from "@/app/actions/staff";
 import { PrimaryButton } from "@/components/ui";
 
 export function PatientSearch() {
-  const [state, action, pending] = useActionState<SearchState, FormData>(findPatients, {});
+  const [state, action, pending] = useActionState<SearchState, FormData>(
+    findPatients,
+    {},
+  );
   return (
     <>
       <form action={action} className="mt-3 flex gap-2" role="search">
@@ -30,14 +33,19 @@ export function PatientSearch() {
         <ul className="mt-3 divide-y divide-navy/10 rounded-2xl bg-white">
           {state.results.map((p) => (
             <li key={p.id}>
-              <Link href={`/staff/patient/${p.id}`} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2">
+              <Link
+                href={`/staff/patient/${p.id}`}
+                className="flex min-h-14 items-center justify-between gap-3 px-4 py-2"
+              >
                 <span>
                   <span className="block font-bold">{p.fullName}</span>
                   <span className="block text-sm">
                     {p.mobile} · {p.memberCode}
                   </span>
                 </span>
-                <span className="text-sm whitespace-nowrap">{p.stampsTotal % 10}/10</span>
+                <span className="text-sm whitespace-nowrap">
+                  {p.stampsTotal % 10}/10
+                </span>
               </Link>
             </li>
           ))}

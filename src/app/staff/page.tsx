@@ -24,7 +24,9 @@ async function StaffHomeContent() {
     return (
       <main>
         <h1 className="text-2xl font-extrabold">Which site are you at?</h1>
-        <p className="mt-1 text-base">This device will remember it. Every visit is logged with the site.</p>
+        <p className="mt-1 text-base">
+          This device will remember it. Every visit is logged with the site.
+        </p>
         <SitePicker sites={await listSites()} current={null} />
       </main>
     );

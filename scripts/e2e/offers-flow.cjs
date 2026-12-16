@@ -104,18 +104,33 @@ async function join(browser, name, mobile, dob, optIn) {
   await staff.getByText("Saved.").waitFor();
   check(true, "manager saves offer settings (28 -> 30 days to use)");
 
-  // Manager: birthday list, untick nobody, approve.
+  // Manager: two steps. 1) tick patients (nobody ticked to start), 2) check the summary and confirm.
   await staff.goto(`${BASE}/staff/offers`, { waitUntil: "networkidle" });
   const birthday = staff.locator("section", { has: staff.getByRole("heading", { name: /Birthday treat: £25 off/ }) });
   await birthday.waitFor();
   check(await birthday.getByText(/opted out \(not included\)/).isVisible(), "birthday list shows the opted-out count");
-  await birthday.getByRole("button", { name: /Check the list/ }).click();
   check(await birthday.getByText("Bea Birthday").isVisible(), "birthday list includes the opted-in patient");
   check((await birthday.getByText("Otto Optout").count()) === 0, "opted-out patient is not on the list");
-  const button = birthday.getByRole("button", { name: /Approve and send "Birthday treat" to \d+/ });
-  const n = Number(/to (\d+)/.exec(await button.innerText())[1]);
+  const boxes = birthday.getByRole("checkbox");
+  const n = await boxes.count();
+  check(n > 0 && (await birthday.getByRole("checkbox", { checked: true }).count()) === 0, "step 1: nobody is ticked to start with");
+  const next = birthday.getByRole("button", { name: /Tick at least one patient|Next: check/ });
+  check(await next.isDisabled(), "step 1: can't go on until someone is ticked");
+  check((await birthday.getByRole("button", { name: /send/i }).count()) === 0, "step 1: there is no Send button yet");
+  await birthday.getByRole("checkbox").first().check();
+  await birthday.getByRole("button", { name: /Tick all/ }).click();
+  check((await birthday.getByRole("checkbox", { checked: true }).count()) === n, "Tick all ticks everyone on the list");
+  await birthday.getByRole("button", { name: `Next: check ${n} ${n === 1 ? "patient" : "patients"}` }).click();
+  const confirm = birthday.getByRole("form", { name: "Check and confirm" });
+  await confirm.getByText("Step 2 of 2: check and confirm").waitFor();
+  check(await confirm.getByText(/Birthday treat/).first().isVisible() && await confirm.getByText(/£25 off/).isVisible(),
+    "step 2: summary names the offer and amount");
+  check(await confirm.getByRole("listitem").filter({ hasText: "Bea Birthday" }).isVisible(), "step 2: summary lists every name");
+  await confirm.getByRole("button", { name: "Back to the list" }).click();
+  check((await birthday.getByRole("checkbox", { checked: true }).count()) === n, "Back keeps the ticks");
+  await birthday.getByRole("button", { name: /Next: check/ }).click();
   await staff.screenshot({ path: path.join(OUT, "offers-staff.png"), fullPage: true });
-  await button.click();
+  await birthday.getByRole("button", { name: `Confirm: send to ${n} ${n === 1 ? "patient" : "patients"}` }).click();
   await birthday.getByText(new RegExp(`Sent to ${n} patient`)).waitFor();
   check(true, `approved: birthday treat sent to ${n}`);
   await staff.reload({ waitUntil: "networkidle" });
@@ -139,15 +154,15 @@ async function join(browser, name, mobile, dob, optIn) {
   check(await patient.getByText("No new offers right now.").isVisible(), "nothing left waiting");
   await patient.screenshot({ path: path.join(OUT, "offers-active.png"), fullPage: true });
 
-  // Reception: seasonal is manager-only; the active offer is redeemable.
+  // Reception: cannot send any offer; the active offer is redeemable.
   const rec = await (await browser.newContext()).newPage();
   watch(rec);
   await signIn(rec, "manchester@dermaskin.co.uk");
   await chooseSite(rec, "Chester");
-  await rec.getByRole("link", { name: "Offers" }).click();
-  await rec.getByText("Only the manager can send this one.").waitFor();
-  check(true, "receptionist cannot send the seasonal offer");
-  check((await rec.getByRole("link", { name: /Offer settings/ }).count()) === 0, "receptionist has no offer settings");
+  check((await rec.getByRole("link", { name: "Offers", exact: true }).count()) === 0, "receptionist has no Offers link");
+  await rec.goto(`${BASE}/staff/offers`, { waitUntil: "networkidle" });
+  await rec.waitForURL((u) => u.pathname === "/staff");
+  check((await rec.getByText("Bea Birthday").count()) === 0, "receptionist opening the offers address is sent back to reception");
   await rec.goto(`${BASE}/staff`, { waitUntil: "networkidle" });
   await rec.getByPlaceholder("Name, mobile or member code").fill("07700 900444");
   await rec.getByRole("button", { name: "Search" }).click();

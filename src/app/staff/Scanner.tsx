@@ -6,7 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { lookupQr } from "@/app/actions/staff";
 import { PrimaryButton } from "@/components/ui";
 
-type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> };
+type Detector = {
+  detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]>;
+};
 type DetectorCtor = new (opts: { formats: string[] }) => Detector;
 
 // Camera QR scanner. Uses the browser's built-in BarcodeDetector where
@@ -25,7 +27,8 @@ export function Scanner() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     let lastTried = "";
-    const Ctor = (window as unknown as { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
+    const Ctor = (window as unknown as { BarcodeDetector?: DetectorCtor })
+      .BarcodeDetector;
     const detector = Ctor ? new Ctor({ formats: ["qr_code"] }) : null;
 
     async function decode(video: HTMLVideoElement): Promise<string | null> {
@@ -46,7 +49,11 @@ export function Scanner() {
       if (!ctx) return null;
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      return jsQR(image.data, image.width, image.height, { inversionAttempts: "dontInvert" })?.data ?? null;
+      return (
+        jsQR(image.data, image.width, image.height, {
+          inversionAttempts: "dontInvert",
+        })?.data ?? null
+      );
     }
 
     async function tick() {
@@ -86,7 +93,9 @@ export function Scanner() {
         tick();
       })
       .catch(() => {
-        setMessage("Can't open the camera. Allow camera access for this site, or use search below.");
+        setMessage(
+          "Can't open the camera. Allow camera access for this site, or use search below.",
+        );
         setActive(false);
       });
 
@@ -101,16 +110,29 @@ export function Scanner() {
     <div className="mt-3">
       {active ? (
         <div className="relative overflow-hidden rounded-2xl bg-black">
-          <video ref={videoRef} className="aspect-square w-full object-cover sm:aspect-video" muted playsInline />
-          <div className="pointer-events-none absolute inset-[15%] rounded-2xl border-4 border-white/80" aria-hidden />
+          <video
+            ref={videoRef}
+            className="aspect-square w-full object-cover sm:aspect-video"
+            muted
+            playsInline
+          />
+          <div
+            className="pointer-events-none absolute inset-[15%] rounded-2xl border-4 border-white/80"
+            aria-hidden
+          />
           {checking ? (
-            <p className="absolute inset-x-0 bottom-0 bg-navy/80 p-2 text-center text-white">Checking…</p>
+            <p className="absolute inset-x-0 bottom-0 bg-navy/80 p-2 text-center text-white">
+              Checking…
+            </p>
           ) : null}
         </div>
       ) : null}
       <canvas ref={canvasRef} className="hidden" />
       {message ? (
-        <p className="mt-3 rounded-xl bg-emergency/10 px-4 py-3 text-base text-emergency" role="alert">
+        <p
+          className="mt-3 rounded-xl bg-emergency/10 px-4 py-3 text-base text-emergency"
+          role="alert"
+        >
           {message}
         </p>
       ) : null}
@@ -128,7 +150,9 @@ export function Scanner() {
             type="button"
             onClick={() => {
               if (!navigator.mediaDevices?.getUserMedia) {
-                setMessage("This device has no camera access here. Use search below.");
+                setMessage(
+                  "This device has no camera access here. Use search below.",
+                );
                 return;
               }
               setMessage(null);

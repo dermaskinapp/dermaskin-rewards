@@ -7,7 +7,9 @@ import { VisitForm } from "./VisitForm";
 
 export const metadata: Metadata = { title: "Visit | Dermaskin Reception" };
 
-export default function VisitPage({ params }: PageProps<"/staff/patient/[id]">) {
+export default function VisitPage({
+  params,
+}: PageProps<"/staff/patient/[id]">) {
   return (
     <Suspense fallback={<p>Loading patient…</p>}>
       <VisitContent params={params} />
@@ -15,7 +17,11 @@ export default function VisitPage({ params }: PageProps<"/staff/patient/[id]">) 
   );
 }
 
-async function VisitContent({ params }: { params: PageProps<"/staff/patient/[id]">["params"] }) {
+async function VisitContent({
+  params,
+}: {
+  params: PageProps<"/staff/patient/[id]">["params"];
+}) {
   const { id } = await params;
   const { site } = await requireStaffAndSite();
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();

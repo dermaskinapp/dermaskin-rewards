@@ -4,10 +4,16 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireStaffAndSite } from "@/lib/auth/staff";
 import { formatPence } from "@/lib/money";
-import { getPatientHistory, type RewardRow, type StampChangeRow } from "@/lib/staff-data";
+import {
+  getPatientHistory,
+  type RewardRow,
+  type StampChangeRow,
+} from "@/lib/staff-data";
 import { PaperTransfer, RefundVisit, RemoveStamps } from "./Corrections";
 
-export const metadata: Metadata = { title: "History and corrections | Dermaskin Reception" };
+export const metadata: Metadata = {
+  title: "History and corrections | Dermaskin Reception",
+};
 
 const when = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -17,10 +23,18 @@ const when = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
   timeZone: "Europe/London",
 });
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
-const stampWord = (n: number) => `${n} ${Math.abs(n) === 1 ? "stamp" : "stamps"}`;
+const day = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Europe/London",
+});
+const stampWord = (n: number) =>
+  `${n} ${Math.abs(n) === 1 ? "stamp" : "stamps"}`;
 
-export default function HistoryPage({ params }: PageProps<"/staff/patient/[id]/history">) {
+export default function HistoryPage({
+  params,
+}: PageProps<"/staff/patient/[id]/history">) {
   return (
     <Suspense fallback={<p>Loading history…</p>}>
       <History params={params} />
@@ -42,7 +56,11 @@ const rewardLabel: Record<RewardRow["status"], string> = {
   absorbed: "Used; stamps later refunded (clinic absorbed)",
 };
 
-async function History({ params }: { params: PageProps<"/staff/patient/[id]/history">["params"] }) {
+async function History({
+  params,
+}: {
+  params: PageProps<"/staff/patient/[id]/history">["params"];
+}) {
   const { id } = await params;
   await requireStaffAndSite();
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -54,7 +72,10 @@ async function History({ params }: { params: PageProps<"/staff/patient/[id]/hist
     <main className="space-y-6">
       <section className="rounded-2xl bg-white p-4 shadow-sm">
         <p>
-          <Link href={`/staff/patient/${patient.id}`} className="inline-flex min-h-11 items-center font-semibold underline">
+          <Link
+            href={`/staff/patient/${patient.id}`}
+            className="inline-flex min-h-11 items-center font-semibold underline"
+          >
             ← Back to visit screen
           </Link>
         </p>
@@ -63,10 +84,12 @@ async function History({ params }: { params: PageProps<"/staff/patient/[id]/hist
           {patient.mobile} · {patient.memberCode}
         </p>
         <p className="mt-2 text-lg">
-          Card <strong>{patient.stampsTotal % 10}/10</strong> · {stampWord(patient.stampsTotal)} in total
+          Card <strong>{patient.stampsTotal % 10}/10</strong> ·{" "}
+          {stampWord(patient.stampsTotal)} in total
         </p>
         <p className="text-sm">
-          Offers: <strong>{patient.marketingOptIn ? "on" : "off"}</strong> (the patient changes this in their app)
+          Offers: <strong>{patient.marketingOptIn ? "on" : "off"}</strong> (the
+          patient changes this in their app)
         </p>
       </section>
 
@@ -79,7 +102,10 @@ async function History({ params }: { params: PageProps<"/staff/patient/[id]/hist
           {visits.map((v) => {
             const summary = `${day.format(new Date(v.visitedAt))} at ${v.siteName} (${formatPence(v.totalPence)}, ${stampWord(v.stamps)})`;
             return (
-              <li key={v.id} className={`rounded-2xl bg-white p-4 shadow-sm ${v.refundedAt ? "opacity-75" : ""}`}>
+              <li
+                key={v.id}
+                className={`rounded-2xl bg-white p-4 shadow-sm ${v.refundedAt ? "opacity-75" : ""}`}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-bold">
@@ -87,21 +113,33 @@ async function History({ params }: { params: PageProps<"/staff/patient/[id]/hist
                     </p>
                     <p>
                       {formatPence(v.totalPence)}
-                      {v.discountPence ? ` − ${formatPence(v.discountPence)}` : ""} → paid {formatPence(v.paidPence)} ·{" "}
+                      {v.discountPence
+                        ? ` − ${formatPence(v.discountPence)}`
+                        : ""}{" "}
+                      → paid {formatPence(v.paidPence)} ·{" "}
                       <strong>{stampWord(v.stamps)}</strong>
                     </p>
-                    {v.redeemed.length ? <p className="text-sm">Redeemed: {v.redeemed.join(", ")}</p> : null}
+                    {v.redeemed.length ? (
+                      <p className="text-sm">
+                        Redeemed: {v.redeemed.join(", ")}
+                      </p>
+                    ) : null}
                     <p className="text-sm">
                       By {v.staffName}
                       {v.managerCodeUsed ? " · manager code used" : ""}
                     </p>
                     {v.refundedAt ? (
                       <p className="mt-1 text-sm font-bold text-emergency">
-                        Refunded {day.format(new Date(v.refundedAt))}: {v.refundReason}
+                        Refunded {day.format(new Date(v.refundedAt))}:{" "}
+                        {v.refundReason}
                       </p>
                     ) : null}
                   </div>
-                  <RefundVisit visitId={v.id} summary={summary} refunded={Boolean(v.refundedAt)} />
+                  <RefundVisit
+                    visitId={v.id}
+                    summary={summary}
+                    refunded={Boolean(v.refundedAt)}
+                  />
                 </div>
               </li>
             );
@@ -130,7 +168,8 @@ async function History({ params }: { params: PageProps<"/staff/patient/[id]/hist
                   {stampWord(Math.abs(c.stamps))}
                 </p>
                 <p className="text-sm">
-                  {when.format(new Date(c.createdAt))} · {c.siteName} · {c.staffName}
+                  {when.format(new Date(c.createdAt))} · {c.siteName} ·{" "}
+                  {c.staffName}
                   {c.managerCodeUsed ? " · manager code used" : ""}
                 </p>
                 <p className="text-sm">Reason: {c.reason}</p>
@@ -149,13 +188,19 @@ async function History({ params }: { params: PageProps<"/staff/patient/[id]/hist
             {rewards.map((r) => (
               <li key={r.id} className="rounded-xl bg-white px-4 py-3">
                 <p className="font-bold">
-                  Card {r.cardNumber}: {formatPence(r.valuePence)} · {rewardLabel[r.status]}
+                  Card {r.cardNumber}: {formatPence(r.valuePence)} ·{" "}
+                  {rewardLabel[r.status]}
                 </p>
                 <p className="text-sm">
                   Issued {day.format(new Date(r.issuedAt))}
-                  {r.status === "ready" || r.status === "expired" ? ` · use by ${day.format(new Date(r.expiresAt))}` : ""}
+                  {r.status === "ready" || r.status === "expired"
+                    ? ` · use by ${day.format(new Date(r.expiresAt))}`
+                    : ""}
                 </p>
-                {r.note && (r.status === "withdrawn" || r.status === "absorbed") ? <p className="text-sm">{r.note}</p> : null}
+                {r.note &&
+                (r.status === "withdrawn" || r.status === "absorbed") ? (
+                  <p className="text-sm">{r.note}</p>
+                ) : null}
               </li>
             ))}
           </ul>

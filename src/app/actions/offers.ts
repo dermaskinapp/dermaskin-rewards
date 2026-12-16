@@ -15,7 +15,8 @@ const errors: Record<string, string> = {
   site_not_found: "Please choose your site again.",
   nobody_selected: "Tick at least one patient.",
   template_not_found: "That offer no longer exists.",
-  wording_not_allowed: "The offer wording mentions something not allowed. Ask the manager to fix it in Offer settings.",
+  wording_not_allowed:
+    "The offer wording mentions something not allowed. Ask the manager to fix it in Offer settings.",
   invalid_name: "The name must be 3 to 60 characters.",
   invalid_message: "The message must be 10 to 300 characters.",
   invalid_value: "The value must be between £1 and £500.",
@@ -26,7 +27,9 @@ const errors: Record<string, string> = {
 };
 
 function code(error: unknown) {
-  return error && typeof error === "object" && "message" in error ? String((error as { message: unknown }).message) : "";
+  return error && typeof error === "object" && "message" in error
+    ? String((error as { message: unknown }).message)
+    : "";
 }
 
 // ---------------------------------------------------------------------------
@@ -34,13 +37,23 @@ function code(error: unknown) {
 // ---------------------------------------------------------------------------
 export type SendState = { error?: string; sent?: number; skipped?: number };
 
-export async function sendOffers(_prev: SendState, formData: FormData): Promise<SendState> {
+export async function sendOffers(
+  _prev: SendState,
+  formData: FormData,
+): Promise<SendState> {
   try {
     const { staff, site } = await requireStaffAndSite();
+    if (staff.role !== "manager") return { error: errors.manager_only };
     const key = String(formData.get("template")) as OfferTemplateKey;
     if (!KEYS.includes(key)) return { error: errors.template_not_found };
-    const ids = formData.getAll("patient").map(String).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+    const ids = [...new Set(formData.getAll("patient").map(String))].filter(
+      (id) => /^[0-9a-f-]{36}$/i.test(id),
+    );
     if (ids.length === 0) return { error: errors.nobody_selected };
+    // Step 2 must have been shown: the confirmed number has to match the ticked patients.
+    if (formData.get("confirmed") !== String(ids.length)) {
+      return { error: "Please check the summary and confirm before sending." };
+    }
     const { data, error } = await createAdminClient().rpc("send_offer_batch", {
       p_key: key,
       p_staff_id: staff.id,
@@ -50,7 +63,10 @@ export async function sendOffers(_prev: SendState, formData: FormData): Promise<
     if (error) {
       const known = errors[code(error)];
       if (!known) console.error("[offers:send]", error);
-      return { error: known ?? "Sorry, the offers could not be sent. Please try again." };
+      return {
+        error:
+          known ?? "Sorry, the offers could not be sent. Please try again.",
+      };
     }
     revalidatePath("/staff/offers");
     const r = data as { sent: number; skipped: number };
@@ -67,21 +83,29 @@ export async function sendOffers(_prev: SendState, formData: FormData): Promise<
 // ---------------------------------------------------------------------------
 export type TemplateState = { error?: string; saved?: boolean };
 
-export async function updateOfferTemplate(_prev: TemplateState, formData: FormData): Promise<TemplateState> {
+export async function updateOfferTemplate(
+  _prev: TemplateState,
+  formData: FormData,
+): Promise<TemplateState> {
   try {
     const manager = await requireManager();
     const key = String(formData.get("template")) as OfferTemplateKey;
     if (!KEYS.includes(key)) return { error: errors.template_not_found };
     const name = String(formData.get("name") ?? "").trim();
     const message = String(formData.get("message") ?? "").trim();
-    const pounds = Number(String(formData.get("value") ?? "").replace(/^£/, ""));
+    const pounds = Number(
+      String(formData.get("value") ?? "").replace(/^£/, ""),
+    );
     const activateDays = Number(formData.get("activateDays"));
     const useDays = Number(formData.get("useDays"));
     const bad = offerWordingProblem(`${name} ${message}`);
     if (bad) {
-      return { error: `"${bad}" can't be used. Offers must never name or imply Botox or any prescription-only medicine.` };
+      return {
+        error: `"${bad}" can't be used. Offers must never name or imply Botox or any prescription-only medicine.`,
+      };
     }
-    if (!Number.isFinite(pounds) || !Number.isInteger(Math.round(pounds * 100))) return { error: errors.invalid_value };
+    if (!Number.isFinite(pounds) || !Number.isInteger(Math.round(pounds * 100)))
+      return { error: errors.invalid_value };
     const { error } = await createAdminClient().rpc("update_offer_template", {
       p_key: key,
       p_staff_id: manager.id,
@@ -110,7 +134,10 @@ export async function updateOfferTemplate(_prev: TemplateState, formData: FormDa
 // ---------------------------------------------------------------------------
 export type ActivateState = { error?: string; useBy?: string };
 
-export async function activateOffer(_prev: ActivateState, formData: FormData): Promise<ActivateState> {
+export async function activateOffer(
+  _prev: ActivateState,
+  formData: FormData,
+): Promise<ActivateState> {
   try {
     const patient = await getCurrentPatient();
     if (!patient) return { error: "Please sign in again." };

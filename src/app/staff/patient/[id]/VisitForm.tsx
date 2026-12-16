@@ -8,7 +8,12 @@ import { formatPence } from "@/lib/money";
 import type { Redeemable, VisitContext } from "@/lib/staff-data";
 import { DAILY_STAMP_CAP, parsePounds, previewVisit } from "@/lib/visit";
 
-const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
+const shortDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Europe/London",
+});
 const stamps = (n: number) => `${n} ${n === 1 ? "stamp" : "stamps"}`;
 
 // The browser keeps this screen in memory after reception leaves it. Each
@@ -16,7 +21,13 @@ const stamps = (n: number) => `${n} ${n === 1 ? "stamp" : "stamps"}`;
 // patient later never shows the last visit's summary or old amounts.
 export function VisitForm(props: { context: VisitContext; siteName: string }) {
   const [round, setRound] = useState(0);
-  return <VisitFormRound key={round} {...props} onNext={() => setRound((n) => n + 1)} />;
+  return (
+    <VisitFormRound
+      key={round}
+      {...props}
+      onNext={() => setRound((n) => n + 1)}
+    />
+  );
 }
 
 function VisitFormRound({
@@ -29,7 +40,10 @@ function VisitFormRound({
   onNext: () => void;
 }) {
   const { patient, stampsToday, items } = context;
-  const [state, action, pending] = useActionState<VisitState, FormData>(recordVisit, {});
+  const [state, action, pending] = useActionState<VisitState, FormData>(
+    recordVisit,
+    {},
+  );
   const [total, setTotal] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [newPatient, setNewPatient] = useState(false);
@@ -37,23 +51,35 @@ function VisitFormRound({
   const [code, setCode] = useState("");
 
   const totalPence = parsePounds(total);
-  const isEligible = (i: Redeemable) => i.type !== "voucher" || (totalPence ?? 0) >= (i.minTotalPence ?? 0);
+  const isEligible = (i: Redeemable) =>
+    i.type !== "voucher" || (totalPence ?? 0) >= (i.minTotalPence ?? 0);
   const chosen = items.filter((i) => selected.includes(i.id) && isEligible(i));
   const preview = useMemo(
-    () => previewVisit({ totalPence: totalPence ?? 0, items: chosen, stampsToday, stampsTotal: patient.stampsTotal }),
+    () =>
+      previewVisit({
+        totalPence: totalPence ?? 0,
+        items: chosen,
+        stampsToday,
+        stampsTotal: patient.stampsTotal,
+      }),
     [totalPence, chosen, stampsToday, patient.stampsTotal],
   );
   const anyVoucher = chosen.some((i) => i.type === "voucher");
   const welcome = chosen.some((i) => i.voucherKind === "welcome");
 
   const blockers: string[] = [];
-  if (total.trim() && totalPence === null) blockers.push("Enter the total as pounds, e.g. 200 or 200.50.");
-  if (anyVoucher && !treatment) blockers.push("Tick to confirm the voucher is used on a treatment.");
-  if (welcome && !newPatient) blockers.push("Tick \"confirmed new patient\" to use the welcome coupon.");
-  if (preview.needsManagerCode && !/^\d{6,10}$/.test(code)) blockers.push("More than 5 stamps: enter the manager code.");
+  if (total.trim() && totalPence === null)
+    blockers.push("Enter the total as pounds, e.g. 200 or 200.50.");
+  if (anyVoucher && !treatment)
+    blockers.push("Tick to confirm the voucher is used on a treatment.");
+  if (welcome && !newPatient)
+    blockers.push('Tick "confirmed new patient" to use the welcome coupon.');
+  if (preview.needsManagerCode && !/^\d{6,10}$/.test(code))
+    blockers.push("More than 5 stamps: enter the manager code.");
   const canConfirm = totalPence !== null && blockers.length === 0 && !pending;
 
-  if (state.done) return <Done done={state.done} name={patient.fullName} onNext={onNext} />;
+  if (state.done)
+    return <Done done={state.done} name={patient.fullName} onNext={onNext} />;
 
   return (
     <form action={action}>
@@ -83,13 +109,19 @@ function VisitFormRound({
           </div>
           <div>
             <dt className="text-sm">Last visit</dt>
-            <dd className="text-lg font-bold">{patient.lastVisitAt ? shortDate.format(new Date(patient.lastVisitAt)) : "First visit"}</dd>
+            <dd className="text-lg font-bold">
+              {patient.lastVisitAt
+                ? shortDate.format(new Date(patient.lastVisitAt))
+                : "First visit"}
+            </dd>
           </div>
         </dl>
         {context.isNewPatient || context.referredBy ? (
           <p className="mt-3 flex flex-wrap gap-2">
             {context.isNewPatient ? <Tag>New patient</Tag> : null}
-            {context.referredBy ? <Tag>Referred by {context.referredBy}</Tag> : null}
+            {context.referredBy ? (
+              <Tag>Referred by {context.referredBy}</Tag>
+            ) : null}
           </p>
         ) : null}
       </section>
@@ -98,7 +130,9 @@ function VisitFormRound({
         <label htmlFor="total" className="block text-lg font-bold">
           Today&apos;s total before discounts
         </label>
-        <p className="text-sm">Leave out deposits paid on earlier days and prescription medication.</p>
+        <p className="text-sm">
+          Leave out deposits paid on earlier days and prescription medication.
+        </p>
         <div className="mt-2 flex items-center rounded-xl border border-navy/25 bg-white focus-within:ring-2 focus-within:ring-navy">
           <span className="pl-4 text-2xl font-bold" aria-hidden>
             £
@@ -136,17 +170,26 @@ function VisitFormRound({
                       disabled={!eligible}
                       checked={selected.includes(i.id) && eligible}
                       onChange={(e) =>
-                        setSelected((s) => (e.target.checked ? [...s, i.id] : s.filter((x) => x !== i.id)))
+                        setSelected((s) =>
+                          e.target.checked
+                            ? [...s, i.id]
+                            : s.filter((x) => x !== i.id),
+                        )
                       }
                       className="h-6 w-6 shrink-0 accent-navy"
                     />
                     <span className="flex-1">
                       <span className="block font-semibold">
-                        {i.label} <span className="whitespace-nowrap">(−{formatPence(i.valuePence)})</span>
+                        {i.label}{" "}
+                        <span className="whitespace-nowrap">
+                          (−{formatPence(i.valuePence)})
+                        </span>
                       </span>
                       <span className="block text-sm">
                         Use by {shortDate.format(new Date(i.expiresAt))}
-                        {i.type === "voucher" && !eligible ? " · needs a treatment of £120 or more" : ""}
+                        {i.type === "voucher" && !eligible
+                          ? " · needs a treatment of £120 or more"
+                          : ""}
                       </span>
                     </span>
                   </label>
@@ -157,12 +200,21 @@ function VisitFormRound({
         )}
 
         {anyVoucher ? (
-          <Check name="voucherTreatment" checked={treatment} onChange={setTreatment}>
-            Voucher used on a treatment (not products or prescription medication)
+          <Check
+            name="voucherTreatment"
+            checked={treatment}
+            onChange={setTreatment}
+          >
+            Voucher used on a treatment (not products or prescription
+            medication)
           </Check>
         ) : null}
         {welcome ? (
-          <Check name="confirmedNewPatient" checked={newPatient} onChange={setNewPatient}>
+          <Check
+            name="confirmedNewPatient"
+            checked={newPatient}
+            onChange={setNewPatient}
+          >
             Confirmed new patient (checked in Fresha)
           </Check>
         ) : null}
@@ -184,12 +236,15 @@ function VisitFormRound({
           </p>
           {preview.capped ? (
             <p className="mt-2 font-semibold">
-              Daily limit: {stamps(stampsToday)} already today, so only {stamps(preview.stampsAllowedToday)} more
-              (would have earned {preview.stampsEarned}).
+              Daily limit: {stamps(stampsToday)} already today, so only{" "}
+              {stamps(preview.stampsAllowedToday)} more (would have earned{" "}
+              {preview.stampsEarned}).
             </p>
           ) : null}
           {preview.rewardsIssued > 0 ? (
-            <p className="mt-2 font-semibold">Completes the card: a £50 reward will be issued.</p>
+            <p className="mt-2 font-semibold">
+              Completes the card: a £50 reward will be issued.
+            </p>
           ) : null}
         </section>
       ) : null}
@@ -214,7 +269,10 @@ function VisitFormRound({
       ) : null}
 
       {blockers.length || state.error ? (
-        <ul className="mt-5 space-y-1 rounded-xl bg-emergency/10 px-4 py-3 text-base font-medium text-emergency" role="alert">
+        <ul
+          className="mt-5 space-y-1 rounded-xl bg-emergency/10 px-4 py-3 text-base font-medium text-emergency"
+          role="alert"
+        >
           {state.error ? <li>{state.error}</li> : null}
           {blockers.map((b) => (
             <li key={b}>{b}</li>
@@ -226,7 +284,10 @@ function VisitFormRound({
         <PrimaryButton type="submit" disabled={!canConfirm}>
           {pending ? "Saving…" : `Confirm at ${siteName}`}
         </PrimaryButton>
-        <Link href="/staff" className="mt-3 flex min-h-12 items-center justify-center font-semibold underline">
+        <Link
+          href="/staff"
+          className="mt-3 flex min-h-12 items-center justify-center font-semibold underline"
+        >
           Cancel
         </Link>
       </div>
@@ -235,7 +296,11 @@ function VisitFormRound({
 }
 
 function Tag({ children }: { children: React.ReactNode }) {
-  return <span className="rounded-full bg-tint px-3 py-1 text-sm font-semibold">{children}</span>;
+  return (
+    <span className="rounded-full bg-tint px-3 py-1 text-sm font-semibold">
+      {children}
+    </span>
+  );
 }
 
 function Check({
@@ -279,17 +344,26 @@ function Done({
       <ul className="mt-4 space-y-2 text-lg">
         <li>
           <strong>{stamps(done.stampsGiven)}</strong> added
-          {done.capped ? ` (daily limit; earned ${done.stampsEarned})` : ""}. Card now {done.onCard}/10.
+          {done.capped ? ` (daily limit; earned ${done.stampsEarned})` : ""}.
+          Card now {done.onCard}/10.
         </li>
         <li>
           {formatPence(done.totalPence)}
-          {done.discountPence ? ` − ${formatPence(done.discountPence)}` : ""} → paid {formatPence(done.paidPence)}
+          {done.discountPence ? ` − ${formatPence(done.discountPence)}` : ""} →
+          paid {formatPence(done.paidPence)}
         </li>
-        {done.redeemed.length ? <li>Redeemed: {done.redeemed.join(", ")}</li> : null}
-        {done.rewardsIssued > 0 ? (
-          <li className="font-bold">Card complete: £50 reward issued{done.rewardsIssued > 1 ? ` ×${done.rewardsIssued}` : ""}.</li>
+        {done.redeemed.length ? (
+          <li>Redeemed: {done.redeemed.join(", ")}</li>
         ) : null}
-        {done.thankYouVoucherTo ? <li>£20 thank-you voucher sent to {done.thankYouVoucherTo}.</li> : null}
+        {done.rewardsIssued > 0 ? (
+          <li className="font-bold">
+            Card complete: £50 reward issued
+            {done.rewardsIssued > 1 ? ` ×${done.rewardsIssued}` : ""}.
+          </li>
+        ) : null}
+        {done.thankYouVoucherTo ? (
+          <li>£20 thank-you voucher sent to {done.thankYouVoucherTo}.</li>
+        ) : null}
         {done.managerCodeUsed ? <li>Manager code used (logged).</li> : null}
       </ul>
       <Link

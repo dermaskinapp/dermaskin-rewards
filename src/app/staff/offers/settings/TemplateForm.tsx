@@ -9,8 +9,17 @@ import type { OfferTemplate } from "@/lib/offers-data";
 const inputClass =
   "mt-1 min-h-12 w-full rounded-xl border border-navy/25 bg-white px-4 text-base outline-none focus:ring-2 focus:ring-navy";
 
-export function TemplateForm({ template, who }: { template: OfferTemplate; who: string }) {
-  const [state, action, pending] = useActionState<TemplateState, FormData>(updateOfferTemplate, {});
+export function TemplateForm({
+  template,
+  who,
+}: {
+  template: OfferTemplate;
+  who: string;
+}) {
+  const [state, action, pending] = useActionState<TemplateState, FormData>(
+    updateOfferTemplate,
+    {},
+  );
   const [name, setName] = useState(template.name);
   const [message, setMessage] = useState(template.message);
   const bad = offerWordingProblem(`${name} ${message}`);
@@ -23,7 +32,14 @@ export function TemplateForm({ template, who }: { template: OfferTemplate; who: 
       <p className="text-sm">{who}</p>
       <label htmlFor={id("name")} className="mt-3 block font-semibold">
         Name
-        <input id={id("name")} name="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className={inputClass} />
+        <input
+          id={id("name")}
+          name="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={60}
+          className={inputClass}
+        />
       </label>
       <label htmlFor={id("message")} className="mt-3 block font-semibold">
         Message the patient sees
@@ -39,7 +55,8 @@ export function TemplateForm({ template, who }: { template: OfferTemplate; who: 
       </label>
       {bad ? (
         <p className="mt-1 text-sm font-semibold text-emergency" role="alert">
-          &ldquo;{bad}&rdquo; can&apos;t be used: offers must never name or imply Botox or any prescription-only medicine.
+          &ldquo;{bad}&rdquo; can&apos;t be used: offers must never name or
+          imply Botox or any prescription-only medicine.
         </p>
       ) : null}
       <div className="mt-3 grid grid-cols-3 gap-3">
@@ -67,10 +84,21 @@ export function TemplateForm({ template, who }: { template: OfferTemplate; who: 
         </label>
         <label htmlFor={id("use")} className="block font-semibold">
           Days to use
-          <input id={id("use")} name="useDays" type="number" min={1} max={365} defaultValue={template.useDays} className={inputClass} />
+          <input
+            id={id("use")}
+            name="useDays"
+            type="number"
+            min={1}
+            max={365}
+            defaultValue={template.useDays}
+            className={inputClass}
+          />
         </label>
       </div>
-      <p className="mt-2 text-sm">Changes apply to offers sent from now on; offers already sent keep their terms.</p>
+      <p className="mt-2 text-sm">
+        Changes apply to offers sent from now on; offers already sent keep their
+        terms.
+      </p>
       <div className="mt-3">
         {state.error ? <Notice tone="error">{state.error}</Notice> : null}
         {state.saved ? <Notice>Saved.</Notice> : null}

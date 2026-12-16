@@ -13,10 +13,26 @@ function Status({ state }: { state: TeamState }) {
   return null;
 }
 
-export type StaffRow = { id: string; name: string; email: string; role: string; active: boolean; linked: boolean };
+export type StaffRow = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  active: boolean;
+  linked: boolean;
+};
 
-export function StaffForm({ staff, isMe }: { staff?: StaffRow; isMe?: boolean }) {
-  const [state, action, pending] = useActionState<TeamState, FormData>(saveStaff, {});
+export function StaffForm({
+  staff,
+  isMe,
+}: {
+  staff?: StaffRow;
+  isMe?: boolean;
+}) {
+  const [state, action, pending] = useActionState<TeamState, FormData>(
+    saveStaff,
+    {},
+  );
   const key = staff?.id ?? "new";
   return (
     <form action={action} className="rounded-2xl bg-white p-4 shadow-sm">
@@ -24,24 +40,53 @@ export function StaffForm({ staff, isMe }: { staff?: StaffRow; isMe?: boolean })
       <div className="grid gap-3 sm:grid-cols-2">
         <label htmlFor={`${key}-name`} className="block text-sm font-semibold">
           Name shown in the app
-          <input id={`${key}-name`} name="name" defaultValue={staff?.name} required maxLength={40} className={input} />
+          <input
+            id={`${key}-name`}
+            name="name"
+            defaultValue={staff?.name}
+            required
+            maxLength={40}
+            className={input}
+          />
         </label>
         <label htmlFor={`${key}-email`} className="block text-sm font-semibold">
           Email they sign in with
-          <input id={`${key}-email`} name="email" type="email" defaultValue={staff?.email} required className={input} />
+          <input
+            id={`${key}-email`}
+            name="email"
+            type="email"
+            defaultValue={staff?.email}
+            required
+            className={input}
+          />
         </label>
         <label htmlFor={`${key}-role`} className="block text-sm font-semibold">
           Role
-          <select id={`${key}-role`} name="role" defaultValue={staff?.role ?? "receptionist"} className={input} disabled={isMe}>
+          <select
+            id={`${key}-role`}
+            name="role"
+            defaultValue={staff?.role ?? "receptionist"}
+            className={input}
+            disabled={isMe}
+          >
             <option value="receptionist">Receptionist</option>
             <option value="manager">Manager</option>
           </select>
           {isMe ? <input type="hidden" name="role" value="manager" /> : null}
         </label>
         {staff ? (
-          <label htmlFor={`${key}-active`} className="block text-sm font-semibold">
+          <label
+            htmlFor={`${key}-active`}
+            className="block text-sm font-semibold"
+          >
             Login
-            <select id={`${key}-active`} name="active" defaultValue={staff.active ? "yes" : "no"} className={input} disabled={isMe}>
+            <select
+              id={`${key}-active`}
+              name="active"
+              defaultValue={staff.active ? "yes" : "no"}
+              className={input}
+              disabled={isMe}
+            >
               <option value="yes">Can sign in</option>
               <option value="no">Removed</option>
             </select>
@@ -50,11 +95,17 @@ export function StaffForm({ staff, isMe }: { staff?: StaffRow; isMe?: boolean })
         ) : null}
       </div>
       {staff ? (
-        <p className="mt-2 text-sm">{staff.linked ? "Has signed in." : "Hasn't signed in yet."}</p>
+        <p className="mt-2 text-sm">
+          {staff.linked ? "Has signed in." : "Hasn't signed in yet."}
+        </p>
       ) : null}
       <div className="mt-3">
         <Status state={state} />
-        <button type="submit" disabled={pending} className="min-h-12 w-full rounded-xl bg-navy px-4 font-bold text-white disabled:opacity-60">
+        <button
+          type="submit"
+          disabled={pending}
+          className="min-h-12 w-full rounded-xl bg-navy px-4 font-bold text-white disabled:opacity-60"
+        >
           {pending ? "Saving…" : staff ? `Save ${staff.name}` : "Add login"}
         </button>
       </div>
@@ -77,7 +128,10 @@ export type SiteRow = {
 };
 
 export function SiteForm({ site }: { site?: SiteRow }) {
-  const [state, action, pending] = useActionState<TeamState, FormData>(saveSite, {});
+  const [state, action, pending] = useActionState<TeamState, FormData>(
+    saveSite,
+    {},
+  );
   const key = site?.id ?? "new-site";
   const field = (name: keyof SiteRow, label: string, type = "text") => (
     <label htmlFor={`${key}-${name}`} className="block text-sm font-semibold">
@@ -106,18 +160,32 @@ export function SiteForm({ site }: { site?: SiteRow }) {
         {field("instagramUrl", "Instagram link", "url")}
         {field("facebookUrl", "Facebook link", "url")}
         {site ? (
-          <label htmlFor={`${key}-active`} className="block text-sm font-semibold">
+          <label
+            htmlFor={`${key}-active`}
+            className="block text-sm font-semibold"
+          >
             Status
-            <select id={`${key}-active`} name="active" defaultValue={site.active ? "yes" : "no"} className={input}>
+            <select
+              id={`${key}-active`}
+              name="active"
+              defaultValue={site.active ? "yes" : "no"}
+              className={input}
+            >
               <option value="yes">Open</option>
-              <option value="no">Closed (hidden from patients and staff)</option>
+              <option value="no">
+                Closed (hidden from patients and staff)
+              </option>
             </select>
           </label>
         ) : null}
       </div>
       <div className="mt-3">
         <Status state={state} />
-        <button type="submit" disabled={pending} className="min-h-12 w-full rounded-xl bg-navy px-4 font-bold text-white disabled:opacity-60">
+        <button
+          type="submit"
+          disabled={pending}
+          className="min-h-12 w-full rounded-xl bg-navy px-4 font-bold text-white disabled:opacity-60"
+        >
           {pending ? "Saving…" : site ? `Save ${site.name}` : "Add site"}
         </button>
       </div>
