@@ -1,10 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useInstall } from "@/lib/install";
 
 const box = "mt-6 rounded-2xl border-2 border-sage bg-white p-5";
+
+/** Safari's Share icon: a square with an arrow pointing up. */
+function ShareIcon() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className="mx-1 inline h-6 w-6 -translate-y-0.5 align-middle text-[#007AFF]"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 3v12M8 7l4-4 4 4" />
+      <path d="M6 11H5v10h14V11h-1" />
+    </svg>
+  );
+}
+
+const lastStep = (
+  <>
+    Open <strong>Dermaskin</strong> from your home screen and tap{" "}
+    <strong>Join now</strong> (or <strong>Sign in</strong> if you already have
+    an account).
+  </>
+);
 
 function Steps({ items }: { items: React.ReactNode[] }) {
   return (
@@ -20,6 +48,12 @@ function Steps({ items }: { items: React.ReactNode[] }) {
 export function InstallPanel() {
   const { mode, canPrompt, install } = useInstall();
   const [done, setDone] = useState(false);
+  const router = useRouter();
+
+  // Some phones open the installed app on this page: go to the app's start.
+  useEffect(() => {
+    if (mode === "installed") router.replace("/");
+  }, [mode, router]);
 
   if (mode === "server") return <div className={box} aria-busy="true" />;
 
@@ -28,8 +62,9 @@ export function InstallPanel() {
       <section className={box} role="status">
         <p className="text-xl font-bold">The app is installed</p>
         <p className="mt-1 text-lg">
-          Look for <strong>Dermaskin</strong> on your home screen (it may be on
-          the last page or in your app list).
+          Open <strong>Dermaskin</strong> from your home screen (it may be on
+          the last page or in your app list), then tap <strong>Join now</strong>{" "}
+          or <strong>Sign in</strong>.
         </p>
         <Link
           href="/"
@@ -52,7 +87,9 @@ export function InstallPanel() {
           Install the app
         </button>
         <p className="mt-3 text-base">
-          Then tap <strong>Install</strong> on the box that appears.
+          Then tap <strong>Install</strong> on the box that appears. Open{" "}
+          <strong>Dermaskin</strong> from your home screen and tap{" "}
+          <strong>Join now</strong> (or <strong>Sign in</strong>).
         </p>
       </section>
     );
@@ -84,20 +121,35 @@ export function InstallPanel() {
           />
         </>
       ) : mode === "ios-safari" ? (
-        <Steps
-          items={[
-            <>
-              Tap the <strong>Share</strong> button (a square with an arrow
-              pointing up).
-            </>,
-            <>
-              Scroll down and tap <strong>Add to Home Screen</strong>.
-            </>,
-            <>
-              Tap <strong>Add</strong>.
-            </>,
-          ]}
-        />
+        <>
+          <p className="text-xl font-bold">On iPhone: add it from Safari</p>
+          <p className="mt-1 text-base">
+            Apple doesn&apos;t allow an install button, so it&apos;s done from
+            Safari&apos;s Share menu.
+          </p>
+          <Steps
+            items={[
+              <>
+                Tap <strong>Share</strong>
+                <ShareIcon />
+                at the bottom of the screen. (On newer iPhones, tap{" "}
+                <strong>•••</strong> first, then <strong>Share</strong>.)
+              </>,
+              <>
+                Scroll down and tap <strong>Add to Home Screen</strong>.
+              </>,
+              <>
+                Tap <strong>Add</strong> (leave <strong>Open as Web App</strong>{" "}
+                switched on if you see it).
+              </>,
+              lastStep,
+            ]}
+          />
+          <p className="mt-4 rounded-xl bg-tint px-3 py-2 text-base">
+            Tip: add it <strong>before</strong> you join or sign in, then do
+            that inside the app. That way you stay signed in.
+          </p>
+        </>
       ) : mode === "ios-other" ? (
         <Steps
           items={[
@@ -106,12 +158,15 @@ export function InstallPanel() {
               <strong>loyalty.dermaskin.co.uk/install</strong>).
             </>,
             <>
-              Tap <strong>Share</strong> (a square with an arrow pointing up).
+              Tap <strong>Share</strong>
+              <ShareIcon />
+              (or <strong>•••</strong> then <strong>Share</strong>).
             </>,
             <>
               Scroll down, tap <strong>Add to Home Screen</strong>, then{" "}
               <strong>Add</strong>.
             </>,
+            lastStep,
           ]}
         />
       ) : mode === "samsung" ? (
@@ -127,6 +182,7 @@ export function InstallPanel() {
             <>
               Tap <strong>Add</strong>.
             </>,
+            lastStep,
           ]}
         />
       ) : mode === "android-chrome" || mode === "android-other" ? (
@@ -143,6 +199,7 @@ export function InstallPanel() {
               Tap <strong>Install</strong> (choose{" "}
               <strong>Add automatically</strong> if asked).
             </>,
+            lastStep,
           ]}
         />
       ) : null}
